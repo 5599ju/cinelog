@@ -1,29 +1,57 @@
-# README #
+# CineLog
 
-This README would normally document whatever steps are necessary to get your application up and running.
+CineLog est une application web permettant de gérer une bibliothèque de films et séries à l'aide d'un assistant IA.
 
-### What is this repository for? ###
+L'utilisateur peut notamment :
 
-* Quick summary
-* Version
-* [Learn Markdown](https://bitbucket.org/tutorials/markdowndemo)
+* rechercher et découvrir des films et séries ;
+* gérer sa watchlist (`À voir`, `En cours`, `Vu`) ;
+* noter ses films et enregistrer ses dates de visionnage ;
+* demander à l'IA de modifier sa bibliothèque.
 
-### How do I get set up? ###
+## Technologies
 
-* Summary of set up
-* Configuration
-* Dependencies
-* Database configuration
-* How to run tests
-* Deployment instructions
+* **Backend** : Java, Spring Boot, JPA / Hibernate
+* **Base de données** : H2
+* **Frontend** : Vue / Nuxt
+* **Build** : Maven
 
-### Contribution guidelines ###
+## Lancer le projet
 
-* Writing tests
-* Code review
-* Other guidelines
+### Backend
 
-### Who do I talk to? ###
+Prérequis : Java et Maven installés.
 
-* Repo owner or admin
-* Other community or team contact
+Depuis le dossier `cinelog` :
+
+```bash
+mvn spring-boot:run
+```
+
+Le backend démarre sur :
+
+```text
+http://localhost:8080
+```
+
+### Frontend
+
+Depuis le dossier `frontend` :
+
+```bash
+npm install
+npm run dev
+```
+
+Le frontend sera accessible à l'adresse indiquée par Nuxt dans le terminal.
+
+## Structure
+
+```text
+cinelog/
+├── src/main/java/       # Backend Java
+├── src/main/resources/  # Configuration
+├── src/test/            # Tests
+├── frontend/            # Application Vue/Nuxt
+└── pom.xml              # Configuration Maven
+```
