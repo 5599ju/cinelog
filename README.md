@@ -7,36 +7,34 @@ L'utilisateur peut notamment :
 * rechercher et découvrir des films et séries ;
 * gérer sa watchlist (`À voir`, `En cours`, `Vu`) ;
 * noter ses films et enregistrer ses dates de visionnage ;
-* demander à l'IA de modifier sa bibliothèque.
+* demander à l'assistant IA de modifier sa bibliothèque.
 
 ## Technologies
 
-* **Backend** : Java, Spring Boot, JPA / Hibernate
+* **Backend** : Java, Spring Boot, JPA
 * **Base de données** : H2
-* **Frontend** : Vue / Nuxt
+* **Frontend** : Vue.js, Nuxt.UI
 * **Build** : Maven
+* **Données cinématographiques** : IMDb Non-Commercial Datasets, TMDb API Reference
 
 ## Lancer le projet
 
 ### Backend
 
-Prérequis : Java et Maven installés.
+**Prérequis** : Java et Maven installés.
 
-Depuis le dossier `cinelog` :
+Depuis le dossier `backend/` :
 
 ```bash
 mvn spring-boot:run
 ```
 
-Le backend démarre sur :
-
-```text
-http://localhost:8080
-```
 
 ### Frontend
 
-Depuis le dossier `frontend` :
+**Prérequis** : Java et Maven installés.
+
+Depuis le dossier `frontend/` :
 
 ```bash
 npm install
@@ -45,13 +43,3 @@ npm run dev
 
 Le frontend sera accessible à l'adresse indiquée par Nuxt dans le terminal.
 
-## Structure
-
-```text
-cinelog/
-├── src/main/java/       # Backend Java
-├── src/main/resources/  # Configuration
-├── src/test/            # Tests
-├── frontend/            # Application Vue/Nuxt
-└── pom.xml              # Configuration Maven
-```
