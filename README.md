@@ -30,6 +30,28 @@ mvn spring-boot:run
 ```
 
 
+### Import du catalogue IMDb
+
+1. Télécharger les datasets IMDb à partir du site: https://data.imdb.com/non-commercial-datasets/
+2. Les décompresser et les placer dans `data/` à la racine du projet.
+3. Depuis `backend/`, exécuter :
+
+```bash
+java -cp ~/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar org.h2.tools.RunScript \
+  -url "jdbc:h2:file:./db/cinelog-test" \
+  -user sa \
+  -script scripts/import-imdb.sql \
+  -showResults
+```
+
+Pour ouvrir l'interface SQL:
+
+```bash
+java -cp ~/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar org.h2.tools.Shell \
+  -url "jdbc:h2:file:./db/cinelog" \
+  -user sa
+```
+
 ### Frontend
 
 **Prérequis** : Java et Maven installés.

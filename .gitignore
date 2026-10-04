@@ -1,1 +1,7 @@
+# IMDb datasets
 data/
+
+# H2 databases
+/backend/db/
+*.mv.db
+*.trace.db
