@@ -10,12 +10,13 @@ import fr.uge.cinelog.domain.TitleCredit;
 import fr.uge.cinelog.domain.TitleType;
 
 // Ce qui est renvoyé en JSON : on n'expose pas l'entité directement (collections lazy).
-public record TitleDto(Long id, String title, TitleType type, Integer releaseYear, Integer duration,
-		Double imdbRating, List<String> genres, List<String> directors, List<String> actors) {
+public record TitleDto(Long id, String imdbId, String title, TitleType type, Integer releaseYear,
+		Integer duration, Double imdbRating, String synopsis, String posterUrl, String country,
+		List<String> genres, List<String> directors, List<String> actors) {
 
 	public static TitleDto from(Title t) {
-		return new TitleDto(t.getId(), t.getTitle(), t.getType(), t.getReleaseYear(), t.getDuration(),
-				t.getImdbRating(),
+		return new TitleDto(t.getId(), t.getImdbId(), t.getTitle(), t.getType(), t.getReleaseYear(),
+				t.getDuration(), t.getImdbRating(), t.getSynopsis(), t.getPosterUrl(), t.getCountry(),
 				t.getGenres().stream().map(Genre::getName).sorted().toList(),
 				names(t, PersonRole.DIRECTOR),
 				names(t, PersonRole.ACTOR));

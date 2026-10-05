@@ -21,7 +21,7 @@ import fr.uge.cinelog.service.CatalogService;
 // scripts/import-imdb.sql sont bien lues par le back.
 // Lancer ./mvnw test -Dtest=ImportedDataTests
 
-@SpringBootTest
+@SpringBootTest(properties = "tmdb.enrich-on-read=false")   // pas d'appel TMDb pendant les tests
 @Transactional
 class ImportedDataTests {
 	@Autowired CatalogService catalogService;
