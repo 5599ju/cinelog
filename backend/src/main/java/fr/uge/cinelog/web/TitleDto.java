@@ -1,11 +1,12 @@
 package fr.uge.cinelog.web;
 
+import java.util.Comparator;
 import java.util.List;
 
 import fr.uge.cinelog.domain.Genre;
-import fr.uge.cinelog.domain.Person;
 import fr.uge.cinelog.domain.PersonRole;
 import fr.uge.cinelog.domain.Title;
+import fr.uge.cinelog.domain.TitleCredit;
 import fr.uge.cinelog.domain.TitleType;
 
 // Ce qui est renvoyé en JSON : on n'expose pas l'entité directement (collections lazy).
@@ -20,7 +21,12 @@ public record TitleDto(Long id, String title, TitleType type, Integer releaseYea
 				names(t, PersonRole.ACTOR));
 	}
 
+	// Dans l'ordre du générique IMDb (premier crédité en tête).
 	private static List<String> names(Title t, PersonRole role) {
-		return t.getPersons().stream().filter(p -> p.getRole() == role).map(Person::getName).sorted().toList();
+		return t.getCredits().stream()
+				.filter(c -> c.getRole() == role)
+				.sorted(Comparator.comparing(TitleCredit::getOrdering, Comparator.nullsLast(Comparator.naturalOrder())))
+				.map(c -> c.getPerson().getName())
+				.toList();
 	}
 }

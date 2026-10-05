@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
 
 @Entity
 public class Title {
@@ -28,11 +29,9 @@ public class Title {
                joinColumns = @JoinColumn(name = "title_id"),
                inverseJoinColumns = @JoinColumn(name = "genre_id"))
     private Set<Genre> genres;
-    @ManyToMany
-    @JoinTable(name = "title_person",
-               joinColumns = @JoinColumn(name = "title_id"),
-               inverseJoinColumns = @JoinColumn(name = "person_id"))
-    private Set<Person> persons;
+    // Acteurs et réalisateurs, avec leur rôle (table title_person).
+    @OneToMany(mappedBy = "title")
+    private Set<TitleCredit> credits;
 
     public Long getId() { return id; }
     public String getTitle() { return title; }
@@ -44,5 +43,5 @@ public class Title {
     public Double getImdbRating() { return imdbRating; }
     public String getCountry() { return country; }
     public Set<Genre> getGenres() { return genres; }
-    public Set<Person> getPersons() { return persons; }
+    public Set<TitleCredit> getCredits() { return credits; }
 }
