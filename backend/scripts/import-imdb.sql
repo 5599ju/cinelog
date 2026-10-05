@@ -1,69 +1,50 @@
--- =====================================================================
 -- import-imdb.sql
 -- Import du catalogue IMDb dans la base H2 de CineLog.
---
--- A lancer UNE FOIS, application Spring Boot arrêtée, depuis backend/ :
---
---   java -cp <H2_JAR> org.h2.tools.RunScript \
---     -url "jdbc:h2:file:./db/cinelog" -user sa \
---     -script scripts/import-imdb.sql -showResults
---
--- Déroulement :
---   1. création des tables finales si elles n'existent pas ;
---   2. notes, puis films et séries retenus (type + seuil de votes) ;
---   3. genres déduits des titres retenus (pas de liste écrite à la main) ;
---   4. nombre d'épisodes de chaque série retenue ;
---   5. acteurs et réalisateurs des titres retenus ;
---   6. suppression des tables temporaires stg_*.
 --
 -- Identifiants : la clé primaire est la partie numérique de l'identifiant
 -- IMDb (tt0133093 -> 133093) et l'identifiant d'origine est conservé dans
 -- la colonne imdb_id.
--- synopsis, affiche et pays ne sont pas dans IMDb : ils viendront de TMDb.
--- =====================================================================
 
 
 -- =====================================================================
 -- 0. PARAMÈTRES
 -- =====================================================================
 
--- Fichiers TSV : séparateur tabulation ; fieldDelimiter et escape vides
--- car les titres IMDb contiennent des guillemets non échappés.
+-- Options pour CSVREAD: séparateur tabulation (code ASCII 9), pas de délimiteur de champ, 
+-- pas de caractère d'échappement.
 SET @OPT = 'charset=UTF-8 fieldSeparator=' || CHAR(9) || ' fieldDelimiter= escape=';
 SET @DIR = '../data/';
 
 -- Nombre minimal de votes IMDb pour garder un film ou une série.
--- filtre pour ne pas récupérer toute la base
-SET @MIN_VOTES = 10000;
+-- filtre pour éviter d'importer des titres peu connus, et pour que la note IMDb soit significative
+SET @MIN_VOTES = 100;
 
 
 -- =====================================================================
--- 1. TABLES FINALES
+-- 1. SCHÉMA : CATALOGUE
 -- =====================================================================
--- Seules les colonnes remplies par ce script sont déclarées. Les noms et
--- types doivent correspondre aux entités JPA.
 
 CREATE TABLE IF NOT EXISTS title (
-    id            BIGINT PRIMARY KEY,
-    imdb_id       VARCHAR(12)   NOT NULL UNIQUE,
-    title         VARCHAR(1000) NOT NULL,
-    type          VARCHAR(20)   NOT NULL,
-    release_year  INTEGER,
-    duration      INTEGER,
-    imdb_rating   DOUBLE PRECISION,
-    episode_count INTEGER
+    id              BIGINT PRIMARY KEY,
+    imdb_id         VARCHAR(12)   NOT NULL UNIQUE,
+    title           VARCHAR(1000) NOT NULL,
+    type            VARCHAR(20)   NOT NULL,      -- MOVIE ou SERIE
+    release_year    INTEGER,
+    duration        INTEGER,                     -- en minutes
+    imdb_rating     DOUBLE PRECISION,            -- sur 10
+    imdb_votes      BIGINT,
+    episode_count   INTEGER,                     -- NULL pour un film
+    -- Absents des fichiers IMDb : NULL à l'import, remplis depuis TMDb.
+    tmdb_id         BIGINT,
+    synopsis        VARCHAR(4000),
+    poster_url      VARCHAR(500),
+    country         VARCHAR(100),
+    tmdb_fetched_at TIMESTAMP                    -- NULL = TMDb jamais interrogé
 );
 
 CREATE TABLE IF NOT EXISTS genre (
     id    BIGINT PRIMARY KEY,
     name  VARCHAR(50) NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS person (
-    id       BIGINT PRIMARY KEY,
-    imdb_id  VARCHAR(12)  NOT NULL UNIQUE,
-    name     VARCHAR(255) NOT NULL,
-    role     VARCHAR(20)
 );
 
 CREATE TABLE IF NOT EXISTS title_genre (
@@ -74,21 +55,101 @@ CREATE TABLE IF NOT EXISTS title_genre (
     FOREIGN KEY (genre_id) REFERENCES genre(id)
 );
 
+CREATE TABLE IF NOT EXISTS person (
+    id          BIGINT PRIMARY KEY,
+    imdb_id     VARCHAR(12)  NOT NULL UNIQUE,
+    name        VARCHAR(255) NOT NULL,
+    -- Absente des fichiers IMDb : NULL à l'import, remplie depuis TMDb.
+    photo_url   VARCHAR(500)
+);
+
+-- Le rôle est porté par le lien, pas par la personne : une même personne
+-- peut être ACTOR dans un film et DIRECTOR dans un autre, ou les deux
+-- dans le même (d'où le rôle dans la clé primaire).
+-- ordering : rang du crédit dans le titre selon IMDb (1 = premier crédité).
 CREATE TABLE IF NOT EXISTS title_person (
-    title_id  BIGINT NOT NULL,
-    person_id BIGINT NOT NULL,
-    PRIMARY KEY (title_id, person_id),
+    title_id  BIGINT      NOT NULL,
+    person_id BIGINT      NOT NULL,
+    role      VARCHAR(20) NOT NULL,              -- ACTOR ou DIRECTOR
+    ordering  INTEGER,
+    PRIMARY KEY (title_id, person_id, role),
     FOREIGN KEY (title_id)  REFERENCES title(id),
     FOREIGN KEY (person_id) REFERENCES person(id)
 );
 
--- Index pour les recherches "titres d'un genre", "titres d'une personne".
+-- Vecteur de similarité sémantique d'un titre, calculé par l'application.
+CREATE TABLE IF NOT EXISTS title_embedding (
+    title_id  BIGINT PRIMARY KEY,
+    embedding BLOB NOT NULL,
+    FOREIGN KEY (title_id) REFERENCES title(id)
+);
+
+-- Recherches "titres d'un genre" et "titres d'une personne".
 CREATE INDEX IF NOT EXISTS idx_title_genre_genre   ON title_genre(genre_id);
 CREATE INDEX IF NOT EXISTS idx_title_person_person ON title_person(person_id);
 
 
 -- =====================================================================
--- 2. NETTOYAGE DES TABLES TEMPORAIRES D'UN ESSAI PRÉCÉDENT
+-- 2. SCHÉMA : UTILISATEURS, WATCHLIST ET CHAT
+-- =====================================================================
+-- Tables créées vides : c'est l'application qui les remplit.
+-- Les identifiants sont générés par la base (IDENTITY).
+
+-- Identification par pseudo, sans mot de passe.
+CREATE TABLE IF NOT EXISTS app_user (
+    id         BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    pseudo     VARCHAR(50) NOT NULL UNIQUE,
+    created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Une ligne par (utilisateur, titre) : statut, note personnelle et dates.
+-- La note de l'utilisateur est ici et non dans title, car elle dépend du
+-- couple utilisateur/titre.
+CREATE TABLE IF NOT EXISTS watchlist (
+    user_id    BIGINT      NOT NULL,
+    title_id   BIGINT      NOT NULL,
+    status     VARCHAR(20) NOT NULL,             -- à voir / vu / en cours
+    rating     INTEGER,                          -- note de l'utilisateur
+    added_at   TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    watched_at TIMESTAMP,
+    rated_at   TIMESTAMP,
+    PRIMARY KEY (user_id, title_id),
+    FOREIGN KEY (user_id)  REFERENCES app_user(id),
+    FOREIGN KEY (title_id) REFERENCES title(id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_conversation (
+    id         BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT    NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES app_user(id)
+);
+
+-- role : auteur du message (utilisateur ou assistant).
+-- actions : opérations effectuées par l'assistant sur la watchlist.
+CREATE TABLE IF NOT EXISTS chat_message (
+    id              BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    conversation_id BIGINT         NOT NULL,
+    role            VARCHAR(50)    NOT NULL,
+    content         VARCHAR(65535) NOT NULL,
+    actions         JSON,
+    created_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (conversation_id) REFERENCES chat_conversation(id)
+);
+
+-- Titres proposés dans un message de l'assistant, avec l'explication.
+CREATE TABLE IF NOT EXISTS chat_suggestion (
+    message_id BIGINT NOT NULL,
+    title_id   BIGINT NOT NULL,
+    reason     VARCHAR(65535),
+    PRIMARY KEY (message_id, title_id),
+    FOREIGN KEY (message_id) REFERENCES chat_message(id),
+    FOREIGN KEY (title_id)   REFERENCES title(id)
+);
+
+
+-- =====================================================================
+-- 3. NETTOYAGE DES TABLES TEMPORAIRES D'UN ESSAI PRÉCÉDENT
 -- =====================================================================
 
 DROP TABLE IF EXISTS stg_ratings;
@@ -101,7 +162,7 @@ DROP TABLE IF EXISTS stg_names;
 
 
 -- =====================================================================
--- 3. NOTES IMDb
+-- 4. NOTES IMDb
 -- =====================================================================
 
 CREATE TABLE stg_ratings AS
@@ -116,11 +177,10 @@ ALTER TABLE stg_ratings ADD PRIMARY KEY (tconst);
 
 
 -- =====================================================================
--- 4. FILMS ET SÉRIES RETENUS
+-- 5. FILMS ET SÉRIES RETENUS
 -- =====================================================================
--- Types gardés : movie, tvSeries, tvMiniSeries (l'enum TitleType ne
--- connaît que MOVIE et SERIE), avec au moins @MIN_VOTES votes.
--- Les '\N' d'IMDb (valeur absente) deviennent NULL.
+-- Types gardés : movie, tvSeries, tvMiniSeries, avec au moins @MIN_VOTES
+-- votes. Les '\N' d'IMDb (valeur absente) deviennent NULL.
 
 CREATE TABLE stg_basics AS
 SELECT tconst,
@@ -140,8 +200,7 @@ ALTER TABLE stg_basics ALTER COLUMN tconst SET NOT NULL;
 ALTER TABLE stg_basics ADD PRIMARY KEY (tconst);
 
 -- Nombre d'épisodes par série : title.episode relie chaque épisode à sa
--- série (parentTconst). On compte les lignes par série retenue ; le seuil
--- de votes ne s'applique pas aux épisodes.
+-- série (parentTconst). On compte les lignes par série retenue.
 CREATE TABLE stg_episode_counts AS
 SELECT e.parentTconst AS tconst, COUNT(*) AS episode_count
 FROM CSVREAD(@DIR || 'title.episode.tsv', NULL, @OPT) e
@@ -152,10 +211,11 @@ ALTER TABLE stg_episode_counts ALTER COLUMN tconst SET NOT NULL;
 ALTER TABLE stg_episode_counts ADD PRIMARY KEY (tconst);
 
 -- LEFT JOIN sur les notes : un titre sans note est importé avec
--- imdb_rating NULL (possible seulement quand @MIN_VOTES = 0).
+-- imdb_rating et imdb_votes NULL (possible seulement quand @MIN_VOTES = 0).
 -- LEFT JOIN sur les épisodes : episode_count reste NULL pour un film.
-INSERT INTO title (id, imdb_id, title, type, release_year, duration, imdb_rating,
-                   episode_count)
+-- Les colonnes TMDb ne sont pas listées : elles restent NULL.
+INSERT INTO title (id, imdb_id, title, type, release_year, duration,
+                   imdb_rating, imdb_votes, episode_count)
 SELECT b.id,
        b.tconst,
        b.primaryTitle,
@@ -163,6 +223,7 @@ SELECT b.id,
        CAST(b.startYear AS INTEGER),
        CAST(b.runtimeMinutes AS INTEGER),
        r.rating,
+       r.votes,
        ec.episode_count
 FROM stg_basics b
 LEFT JOIN stg_ratings r ON r.tconst = b.tconst
@@ -170,30 +231,38 @@ LEFT JOIN stg_episode_counts ec ON ec.tconst = b.tconst;
 
 
 -- =====================================================================
--- 5. GENRES, DÉDUITS DES TITRES RETENUS
+-- 6. GENRES
 -- =====================================================================
--- IMDb range jusqu'à 3 genres dans une seule chaîne : 'Action,Sci-Fi'.
--- On ajoute ',,,' pour avoir toujours au moins 3 virgules, puis
--- l'expression régulière isole le 1er, le 2e ou le 3e élément :
---   'Action,Sci-Fi,,,'  ->  $1 = 'Action', $2 = 'Sci-Fi', $3 = ''
--- Résultat : une ligne (titre, genre) par genre, les vides étant écartés.
+-- IMDb range jusqu'à 3 genres dans une seule chaîne, séparés par des virgules
+-- Regex pour les extraire
 
 CREATE TABLE stg_title_genre AS
 SELECT title_id, name
 FROM (
+    -- Premier genre
     SELECT id AS title_id,
-           REGEXP_REPLACE(genres || ',,,', '^([^,]*),([^,]*),([^,]*),.*$', '$1') AS name
-    FROM stg_basics WHERE genres IS NOT NULL
+           REGEXP_REPLACE(genres, '^([^,]*)(,.*)?$', '$1') AS name
+    FROM stg_basics
+    WHERE genres IS NOT NULL
+
     UNION ALL
-    SELECT id,
-           REGEXP_REPLACE(genres || ',,,', '^([^,]*),([^,]*),([^,]*),.*$', '$2')
-    FROM stg_basics WHERE genres IS NOT NULL
+
+    -- Deuxième genre
+    SELECT id AS title_id,
+           REGEXP_REPLACE(genres, '^[^,]*,([^,]*).*$', '$1') AS name
+    FROM stg_basics
+    WHERE genres LIKE '%,%'
+
     UNION ALL
-    SELECT id,
-           REGEXP_REPLACE(genres || ',,,', '^([^,]*),([^,]*),([^,]*),.*$', '$3')
-    FROM stg_basics WHERE genres IS NOT NULL
+
+    -- Troisième genre
+    SELECT id AS title_id,
+           REGEXP_REPLACE(genres, '^[^,]*,[^,]*,([^,]*).*$', '$1') AS name
+    FROM stg_basics
+    WHERE genres LIKE '%,%,%'
 ) parts
 WHERE name <> '';
+
 
 -- Chaque genre distinct une seule fois ; l'identifiant est interne à
 -- CineLog (numérotation par ordre alphabétique).
@@ -208,33 +277,34 @@ JOIN genre g ON g.name = tg.name;
 
 
 -- =====================================================================
--- 6. ACTEURS ET RÉALISATEURS DES TITRES RETENUS
+-- 7. ACTEURS ET RÉALISATEURS DES TITRES RETENUS
 -- =====================================================================
--- title.principals est le plus gros fichier (~95 M de lignes) : il est lu
--- une fois, et le EXISTS ne garde que les lignes des titres retenus.
+-- Les liens viennent de title.principals (une ligne par crédit), pas de
+-- knownForTitles qui ne cite que quelques titres par personne.
 -- PersonRole : actor / actress -> ACTOR, director -> DIRECTOR.
 
+-- Une ligne par (titre, personne, rôle). Si une personne a plusieurs
+-- crédits du même rôle dans un titre, on garde son meilleur rang.
 CREATE TABLE stg_principals AS
-SELECT DISTINCT
-       CAST(SUBSTRING(p.tconst, 3) AS BIGINT) AS title_id,
+SELECT p.tconst,
        p.nconst,
-       CASE p.category WHEN 'director' THEN 'DIRECTOR' ELSE 'ACTOR' END AS role
+       CASE p.category WHEN 'director' THEN 'DIRECTOR' ELSE 'ACTOR' END AS role,
+       MIN(CAST(p.ordering AS INTEGER)) AS ordering
 FROM CSVREAD(@DIR || 'title.principals.tsv', NULL, @OPT) p
 WHERE p.category IN ('actor', 'actress', 'director')
-  AND EXISTS (SELECT 1 FROM stg_basics b WHERE b.tconst = p.tconst);
+  AND EXISTS (SELECT 1 FROM stg_basics b WHERE b.tconst = p.tconst)
+GROUP BY p.tconst,
+         p.nconst,
+         CASE p.category WHEN 'director' THEN 'DIRECTOR' ELSE 'ACTOR' END;
 
--- Person n'a qu'un rôle : une personne à la fois actrice et réalisatrice
--- est classée ACTOR (MIN('ACTOR', 'DIRECTOR') = 'ACTOR').
+-- Les personnes distinctes du casting.
 CREATE TABLE stg_people AS
-SELECT nconst, MIN(role) AS role
-FROM stg_principals
-GROUP BY nconst;
+SELECT DISTINCT nconst FROM stg_principals;
 
 ALTER TABLE stg_people ALTER COLUMN nconst SET NOT NULL;
 ALTER TABLE stg_people ADD PRIMARY KEY (nconst);
 
--- name.basics (~14 M de lignes) : lu une fois, on ne garde que les
--- personnes présentes dans le casting.
+-- Leur nom, lu dans name.basics.
 CREATE TABLE stg_names AS
 SELECT n.nconst, n.primaryName AS name
 FROM CSVREAD(@DIR || 'name.basics.tsv', NULL, @OPT) n
@@ -243,23 +313,24 @@ WHERE EXISTS (SELECT 1 FROM stg_people sp WHERE sp.nconst = n.nconst);
 ALTER TABLE stg_names ALTER COLUMN nconst SET NOT NULL;
 ALTER TABLE stg_names ADD PRIMARY KEY (nconst);
 
-INSERT INTO person (id, imdb_id, name, role)
-SELECT CAST(SUBSTRING(sn.nconst, 3) AS BIGINT), sn.nconst, sn.name, sp.role
-FROM stg_names sn
-JOIN stg_people sp ON sp.nconst = sn.nconst;
+-- photo_url n'est pas listée : elle reste NULL.
+INSERT INTO person (id, imdb_id, name)
+SELECT CAST(SUBSTRING(nconst, 3) AS BIGINT), nconst, name
+FROM stg_names;
 
 -- La jointure avec stg_names écarte les personnes absentes de name.basics
 -- (sinon la clé étrangère vers person échouerait).
--- DISTINCT : une personne actrice et réalisatrice du même titre n'est
--- liée qu'une fois.
-INSERT INTO title_person (title_id, person_id)
-SELECT DISTINCT p.title_id, CAST(SUBSTRING(p.nconst, 3) AS BIGINT)
+INSERT INTO title_person (title_id, person_id, role, ordering)
+SELECT CAST(SUBSTRING(p.tconst, 3) AS BIGINT),
+       CAST(SUBSTRING(p.nconst, 3) AS BIGINT),
+       p.role,
+       p.ordering
 FROM stg_principals p
 JOIN stg_names sn ON sn.nconst = p.nconst;
 
 
 -- =====================================================================
--- 7. NETTOYAGE
+-- 8. NETTOYAGE
 -- =====================================================================
 
 DROP TABLE stg_ratings;
