@@ -1,3 +1,4 @@
+
 # ================= JAVA / MAVEN =================
 
 # Dossier de sortie de Maven : .class compilés, jar final, rapports de tests.
@@ -138,3 +139,6 @@ Thumbs.db
 # Fichier de trace/erreurs de H2.
 # Apparaît quand : H2 rencontre une erreur et la journalise.
 *.trace.db
+
+data/
+
