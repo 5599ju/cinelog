@@ -1,0 +1,140 @@
+# ================= JAVA / MAVEN =================
+
+# Dossier de sortie de Maven : .class compilés, jar final, rapports de tests.
+# Apparaît quand : vous faites mvn compile / package / test, ou Build dans IntelliJ.
+target/
+
+# Fichiers Java compilés (bytecode), s'ils sont générés hors de target/.
+# Apparaît quand : on compile à la main avec javac dans le dossier des sources.
+*.class
+
+# ================= INTELLIJ =================
+
+# Configuration IntelliJ du projet (JDK, Git, fenêtres ouvertes...).
+# Apparaît quand : vous ouvrez le projet dans IntelliJ.
+.idea/
+
+# Fichier de module IntelliJ (décrit sources et dépendances pour l'IDE).
+# Apparaît quand : IntelliJ importe le projet ou le pom.xml.
+*.iml
+
+# ================= ECLIPSE =================
+# (inutiles si personne n'utilise Eclipse : ignorés par sécurité)
+
+# Classpath Eclipse (liste des sources et jars).
+# Apparaît quand : on ouvre le projet dans Eclipse ou un générateur le crée.
+.classpath
+
+# Description du projet pour Eclipse.
+# Apparaît quand : ouverture dans Eclipse.
+.project
+
+# Réglages Eclipse (encodage, compilateur...).
+# Apparaît quand : ouverture dans Eclipse.
+.settings/
+
+# Configuration des annotation processors pour Eclipse.
+# Apparaît quand : Eclipse + projet utilisant des annotation processors.
+.factorypath
+
+# Configuration du plugin Spring pour Eclipse (Spring Tools).
+# Apparaît quand : ouverture d'un projet Spring dans Eclipse/STS.
+.springBeans
+
+# ================= FRONT : NPM / VITE =================
+
+# Toutes les librairies JS téléchargées (Vue/React, Vite...).
+# Apparaît quand : npm install (ou mvn package via le plugin front).
+node_modules/
+
+# Le front buildé (HTML/JS/CSS minifiés pour la prod).
+# Apparaît quand : npm run build.
+dist/
+
+# Build pour le rendu côté serveur (SSR), pas utilisé ici.
+# Apparaît quand : un build SSR est lancé (template Vite par défaut).
+dist-ssr/
+
+# Fichiers de config locaux à votre machine (ex: .env.local).
+# Apparaît quand : vous les créez vous-même pour des réglages perso.
+*.local
+
+# Node.js + npm téléchargés DANS le projet par le plugin Maven.
+# Apparaît quand : mvn package/compile avec le plugin front (frontend-maven-plugin).
+node/
+
+# ================= LOGS =================
+
+# Dossier de logs écrits par le serveur.
+# Apparaît quand : le backend est configuré pour écrire ses logs dans un fichier.
+logs/
+
+# Tout fichier de log.
+# Apparaît quand : le serveur ou un outil écrit un log sur disque.
+*.log
+
+# Logs d'erreur de npm.
+# Apparaît quand : une commande npm plante.
+npm-debug.log*
+
+# Logs d'erreur de yarn (autre gestionnaire de paquets JS).
+# Apparaît quand : une commande yarn plante.
+yarn-debug.log*
+yarn-error.log*
+
+# Logs d'erreur de pnpm (autre gestionnaire de paquets JS).
+# Apparaît quand : une commande pnpm plante.
+pnpm-debug.log*
+
+# Logs d'erreur de lerna (outil multi-projets JS).
+# Apparaît quand : une commande lerna plante.
+lerna-debug.log*
+
+# ================= ÉDITEURS / OS =================
+
+# Réglages VS Code personnels...
+# Apparaît quand : vous ouvrez le dossier dans VS Code et modifiez un réglage.
+.vscode/*
+
+# ...SAUF la liste des extensions recommandées (partagée au binôme).
+# Le "!" annule l'exclusion pour ce fichier précis.
+!.vscode/extensions.json
+
+# Fichier caché de macOS (position des icônes dans le Finder).
+# Apparaît quand : on ouvre un dossier dans le Finder sur Mac.
+.DS_Store
+
+# Cache des miniatures de Windows.
+# Apparaît quand : on affiche un dossier d'images en miniatures dans l'Explorateur.
+Thumbs.db
+
+# Options utilisateur de Visual Studio (pas VS Code).
+# Apparaît quand : ouverture avec Visual Studio.
+*.suo
+
+# Fichiers de Node Tools for Visual Studio.
+# Apparaît quand : projet Node ouvert avec Visual Studio.
+*.ntvs*
+*.njsproj
+
+# Fichier de "solution" Visual Studio.
+# Apparaît quand : ouverture avec Visual Studio.
+*.sln
+
+# Fichiers temporaires de Vim (.swp, .swo...).
+# Apparaît quand : un fichier est ouvert dans Vim (ou que Vim a planté).
+*.sw?
+
+# ================= BDD EMBARQUÉE =================
+
+# Base SQLite (un seul fichier = toute la BDD).
+# Apparaît quand : le backend démarre et crée/ouvre la base SQLite.
+*.db
+
+# Base H2 (fichier de données).
+# Apparaît quand : le backend démarre avec H2 en mode fichier.
+*.mv.db
+
+# Fichier de trace/erreurs de H2.
+# Apparaît quand : H2 rencontre une erreur et la journalise.
+*.trace.db
