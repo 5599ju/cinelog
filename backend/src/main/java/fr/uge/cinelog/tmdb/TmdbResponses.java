@@ -1,0 +1,33 @@
+package fr.uge.cinelog.tmdb;
+
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+// Réponses JSON de TMDb, réduites aux champs utilisés.
+// Doc : https://developer.themoviedb.org/reference
+public final class TmdbResponses {
+	private TmdbResponses() {}
+
+	// GET /3/find/{imdb_id}?external_source=imdb_id
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record FindResult(
+			@JsonProperty("movie_results") List<Result> movieResults,
+			@JsonProperty("tv_results") List<Result> tvResults,
+			@JsonProperty("person_results") List<PersonResult> personResults) {}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Result(long id) {}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record PersonResult(long id, @JsonProperty("profile_path") String profilePath) {}
+
+	// GET /3/movie/{id} et GET /3/tv/{id} : mêmes noms pour les champs utilisés.
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Details(
+			long id,
+			String overview,
+			@JsonProperty("poster_path") String posterPath,
+			@JsonProperty("origin_country") List<String> originCountry) {}
+}

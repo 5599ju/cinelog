@@ -140,5 +140,11 @@ Thumbs.db
 # Apparaît quand : H2 rencontre une erreur et la journalise.
 *.trace.db
 
+# Base H2 générée par scripts/import-imdb.sql (et sa sauvegarde).
+/backend/db/
+
+# ================= DONNÉES =================
+
+# Datasets IMDb (plusieurs Go), à télécharger : voir README.
 data/
 
