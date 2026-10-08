@@ -11,7 +11,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Bean;
 
-import fr.uge.cinelog.persistence.repository.TitleRepository;
+import fr.uge.cinelog.repository.TitleRepository;
 import fr.uge.cinelog.tmdb.TmdbProperties;
 
 // Dit à Spring : "l'application commence ici".

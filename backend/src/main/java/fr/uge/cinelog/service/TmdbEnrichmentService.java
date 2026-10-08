@@ -9,10 +9,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
 
-import fr.uge.cinelog.domain.Person;
-import fr.uge.cinelog.domain.Title;
-import fr.uge.cinelog.domain.TitleType;
-import fr.uge.cinelog.persistence.repository.TitleRepository;
+import fr.uge.cinelog.model.Person;
+import fr.uge.cinelog.model.Title;
+import fr.uge.cinelog.model.TitleType;
+import fr.uge.cinelog.repository.TitleRepository;
 import fr.uge.cinelog.tmdb.TmdbClient;
 import fr.uge.cinelog.tmdb.TmdbProperties;
 import fr.uge.cinelog.tmdb.TmdbResponses.Details;

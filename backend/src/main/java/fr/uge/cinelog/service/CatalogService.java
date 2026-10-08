@@ -6,11 +6,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import fr.uge.cinelog.persistence.repository.PersonRepository;
-import fr.uge.cinelog.persistence.repository.TitleRepository;
+import fr.uge.cinelog.repository.PersonRepository;
+import fr.uge.cinelog.repository.TitleRepository;
 import fr.uge.cinelog.tmdb.TmdbProperties;
-import fr.uge.cinelog.web.PersonDto;
-import fr.uge.cinelog.web.TitleDto;
+import fr.uge.cinelog.dto.PersonDto;
+import fr.uge.cinelog.dto.TitleDto;
 
 @Service
 @Transactional(readOnly = true)
