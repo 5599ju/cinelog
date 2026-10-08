@@ -20,28 +20,31 @@ L'utilisateur peut notamment :
 
 ## Lancer le projet
 
-### Backend
+**Prérequis** : JDK 27 (`JAVA_HOME` doit pointer dessus). Maven est fourni par le wrapper (`mvnw`) et Node.js est téléchargé par Maven dans `backend/target/` : pas besoin de les installer.
 
-**Prérequis** : Java et Maven installés.
+### Application complète (backend + frontend buildé)
 
 Depuis le dossier `backend/` :
 
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
-### Frontend
+Maven installe Node, lance `npm install` puis `npm run build` dans `frontend/`, et copie `frontend/dist/` dans `target/classes/static/` : Spring sert alors le frontend et l'API sur http://localhost:8080 (pas de CORS).
 
-**Prérequis** : Java et Maven installés.
+* Documentation de l'API (Swagger UI) : http://localhost:8080/swagger-ui/index.html
+* Pour ne pas rebuilder le frontend à chaque lancement : `./mvnw spring-boot:run -Dskip.installnodenpm -Dskip.npm`
 
-Depuis le dossier `frontend/` :
+### Développement du frontend (rechargement à chaud)
+
+**Prérequis** : Node.js et npm installés. Lancer le backend comme ci-dessus, puis depuis `frontend/` :
 
 ```bash
 npm install
 npm run dev
 ```
 
-Le frontend sera accessible à l'adresse indiquée par Nuxt dans le terminal.
+Le frontend est accessible à l'adresse indiquée par Vite dans le terminal ; les requêtes `/api/...` sont transmises au backend (proxy de `vite.config.ts`).
 
 
 ---
@@ -74,7 +77,7 @@ Les identifiants sont la partie numérique des identifiants IMDb : `tt0133093` (
 
    Les décompresser dans `data/`, à la racine du projet. Ce dossier est ignoré par Git.
 
-2. **Générer la base.** L'application doit être arrêtée. Si le jar H2 n'est pas encore dans `~/.m2`, lancer d'abord une compilation (`mvn compile`) pour le télécharger. Ensuite, depuis `backend/` (l'import prend plusieurs minutes) :
+2. **Générer la base.** L'application doit être arrêtée. Si le jar H2 n'est pas encore dans `~/.m2`, lancer d'abord une compilation (`./mvnw compile -Dskip.installnodenpm -Dskip.npm`) pour le télécharger. Ensuite, depuis `backend/` (l'import prend plusieurs minutes) :
 
     ```bash
     java -cp ~/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar org.h2.tools.RunScript \
@@ -90,13 +93,13 @@ Les identifiants sont la partie numérique des identifiants IMDb : `tt0133093` (
    tmdb.api-token=<API Read Access Token TMDb>
    ```
 
-4. **Lancer le backend** depuis `backend/` avec `mvn spring-boot:run`. 
+4. **Lancer le backend** depuis `backend/` avec `./mvnw spring-boot:run`.
 
 ### Tester la base
 
 - **Tests**:
 ```bash
-mvn test
+./mvnw test -Dskip.installnodenpm -Dskip.npm
 ```
 
 > H2 en mode fichier n'accepte qu'un seul processus à la fois. Il faut arrêter `spring-boot:run` (et fermer le Shell H2) avant de lancer les tests ou l'import

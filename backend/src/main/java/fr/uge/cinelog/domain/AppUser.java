@@ -15,5 +15,5 @@ public class AppUser {
 	private Long id;
     private String pseudo;
     @OneToMany(mappedBy = "user")
-    private Set<WatchlistEntry> watchlist;
+    private Set<Watchlist> watchlist;
 }

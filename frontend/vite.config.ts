@@ -14,10 +14,10 @@ export default defineConfig({
     }
   },
 
-  // Build de prod (npm run build)
+  // Build de prod (npm run build) : les fichiers compilés vont dans dist/ (valeur par défaut),
+  // puis Maven (maven-resources-plugin, voir backend/pom.xml) les copie dans
+  // target/classes/static, le dossier que Spring sert automatiquement.
   build: {
-    // Dépose les fichiers compilés dans le dossier que Spring sert automatiquement
-    outDir: '../back/target/classes/static',
     // Vide ce dossier avant chaque build (sinon d'anciens fichiers restent)
     emptyOutDir: true
   }
