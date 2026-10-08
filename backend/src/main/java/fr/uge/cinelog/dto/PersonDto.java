@@ -1,6 +1,6 @@
-package fr.uge.cinelog.web;
+package fr.uge.cinelog.dto;
 
-import fr.uge.cinelog.domain.Person;
+import fr.uge.cinelog.model.Person;
 
 public record PersonDto(Long id, String imdbId, String name, String photoUrl) {
 

@@ -1,9 +1,10 @@
-package fr.uge.cinelog.persistence.repository;
+package fr.uge.cinelog.repository;
 
 import java.util.List;
 
-import fr.uge.cinelog.domain.Person;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import fr.uge.cinelog.model.Person;
 
 public interface PersonRepository extends JpaRepository<Person, Long> {
 	List<Person> findByNameIgnoreCase(String name);

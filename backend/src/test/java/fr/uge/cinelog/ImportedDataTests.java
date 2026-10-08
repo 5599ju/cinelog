@@ -10,11 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-import fr.uge.cinelog.domain.Title;
-import fr.uge.cinelog.domain.TitleType;
-import fr.uge.cinelog.persistence.repository.GenreRepository;
-import fr.uge.cinelog.persistence.repository.PersonRepository;
-import fr.uge.cinelog.persistence.repository.TitleRepository;
+import fr.uge.cinelog.model.Title;
+import fr.uge.cinelog.model.TitleType;
+import fr.uge.cinelog.repository.GenreRepository;
+import fr.uge.cinelog.repository.PersonRepository;
+import fr.uge.cinelog.repository.TitleRepository;
 import fr.uge.cinelog.service.CatalogService;
 
 // Tests sur la base db/cinelog.mv.db, que les données importées par

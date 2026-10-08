@@ -1,10 +1,11 @@
-package fr.uge.cinelog.persistence.repository;
+package fr.uge.cinelog.repository;
 
 import java.util.List;
 
-import fr.uge.cinelog.domain.Title;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import fr.uge.cinelog.model.Title;
 
 public interface TitleRepository extends JpaRepository<Title, Long> {
 	List<Title> findByTitleIgnoreCase(String title);

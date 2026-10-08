@@ -1,4 +1,4 @@
-package fr.uge.cinelog.domain;
+package fr.uge.cinelog.model;
 
 import java.time.LocalDateTime;
 import java.util.Set;

@@ -1,4 +1,4 @@
-package fr.uge.cinelog.web;
+package fr.uge.cinelog.controller;
 
 import java.util.List;
 
@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import fr.uge.cinelog.dto.PersonDto;
+import fr.uge.cinelog.dto.TitleDto;
 import fr.uge.cinelog.service.CatalogService;
 
 @RestController

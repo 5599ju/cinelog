@@ -1,13 +1,13 @@
-package fr.uge.cinelog.web;
+package fr.uge.cinelog.dto;
 
 import java.util.Comparator;
 import java.util.List;
 
-import fr.uge.cinelog.domain.Genre;
-import fr.uge.cinelog.domain.PersonRole;
-import fr.uge.cinelog.domain.Title;
-import fr.uge.cinelog.domain.TitleCredit;
-import fr.uge.cinelog.domain.TitleType;
+import fr.uge.cinelog.model.Genre;
+import fr.uge.cinelog.model.PersonRole;
+import fr.uge.cinelog.model.Title;
+import fr.uge.cinelog.model.TitleCredit;
+import fr.uge.cinelog.model.TitleType;
 
 // Ce qui est renvoyé en JSON : on n'expose pas l'entité directement (collections lazy).
 public record TitleDto(Long id, String imdbId, String title, TitleType type, Integer releaseYear,

@@ -1,4 +1,4 @@
-package fr.uge.cinelog.web;
+package fr.uge.cinelog.controller;
 
 import java.util.Map;
 

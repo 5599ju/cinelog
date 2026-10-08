@@ -1,8 +1,9 @@
-package fr.uge.cinelog.persistence.repository;
+package fr.uge.cinelog.repository;
 
-import fr.uge.cinelog.domain.Watchlist;
-import fr.uge.cinelog.domain.WatchlistId;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import fr.uge.cinelog.model.Watchlist;
+import fr.uge.cinelog.model.WatchlistId;
 
 public interface WatchlistRepository extends JpaRepository<Watchlist, WatchlistId> {
 

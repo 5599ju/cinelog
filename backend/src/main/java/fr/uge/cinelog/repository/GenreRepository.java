@@ -1,7 +1,8 @@
-package fr.uge.cinelog.persistence.repository;
+package fr.uge.cinelog.repository;
 
-import fr.uge.cinelog.domain.Genre;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import fr.uge.cinelog.model.Genre;
 
 public interface GenreRepository extends JpaRepository<Genre, Long> {
 

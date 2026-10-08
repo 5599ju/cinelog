@@ -1,4 +1,4 @@
-package fr.uge.cinelog.domain;
+package fr.uge.cinelog.model;
 
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
