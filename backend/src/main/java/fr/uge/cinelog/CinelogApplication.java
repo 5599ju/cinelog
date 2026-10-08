@@ -2,6 +2,9 @@ package fr.uge.cinelog;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+// Outil qui démarre l'application Spring
+import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.info.Info;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -10,6 +13,15 @@ import org.springframework.context.annotation.Bean;
 
 import fr.uge.cinelog.persistence.repository.TitleRepository;
 import fr.uge.cinelog.tmdb.TmdbProperties;
+
+// Dit à Spring : "l'application commence ici".
+// Spring cherche alors automatiquement toutes les classes de ce package
+// et de ses sous-dossiers (user/, movie/...) : controllers, services, etc.
+@OpenAPIDefinition(info = @Info(
+        title = "CineLog API",                                   // le grand titre
+        version = "0.1",                                         // la petite étiquette à côté
+        description = "API CineLog : recommandation de films et séries" // la phrase en dessous
+))
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
