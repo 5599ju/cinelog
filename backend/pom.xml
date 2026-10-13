@@ -20,24 +20,12 @@
         <java.version>27</java.version>
         <jackson-bom.version>3.2.2</jackson-bom.version>
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
+        <h2.version>2.5.250</h2.version>
         <springdoc.version>3.1.1</springdoc.version>
         <frontend.dir>${project.basedir}/../frontend</frontend.dir>
         <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
         <node.version>v24.19.0</node.version>
     </properties>
-
-    <dependencyManagement>
-        <dependencies>
-            <!-- Jackson 3.2.2 utilise jackson-annotations 2.22 (JsonApplyView), mais le BOM
-                 Jackson 2 de Spring Boot l'impose en 2.21 : NoClassDefFoundError à la
-                 première réponse JSON. On aligne la version sur celle du BOM Jackson 3.2.2. -->
-            <dependency>
-                <groupId>com.fasterxml.jackson.core</groupId>
-                <artifactId>jackson-annotations</artifactId>
-                <version>2.22</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
 
     <dependencies>
@@ -57,17 +45,11 @@
             <version>${jackson-bom.version}</version>
         </dependency>
 
-        <!-- Version gérée par Spring Boot (2.4.240) : celle qui a créé db/cinelog.mv.db -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
             <scope>runtime</scope>
-        </dependency>
-
-        <!-- Console web H2 sur /h2-console (spring.h2.console.enabled) -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-h2console</artifactId>
         </dependency>
 
         <dependency>
@@ -84,38 +66,26 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- @SpringBootTest, @DataJpaTest, @WebMvcTest... (JUnit seul ne les fournit pas) -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-
     </dependencies>
 
     <build>
         <plugins>
 
-<!--            Compiler le java .java -> .class -->
+            <!--            Compiler le java .java -> .class -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
-<!--                    les afficher (les problemes )-->
+                    <!--                    les afficher (les problemes )-->
                     <showWarnings>true</showWarnings>
                     <compilerArgs>
-<!--                        signale tous les problemes-->
+                        <!--                        signale tous les problemes-->
                         <arg>-Xlint:all</arg>
                     </compilerArgs>
                 </configuration>
             </plugin>
 
-<!--          emballer votre code et toutes les librairies dans un seul jar-->
+            <!--          emballer votre code et toutes les librairies dans un seul jar-->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -127,9 +97,9 @@
                 <artifactId>frontend-maven-plugin</artifactId>
                 <version>${frontend-maven-plugin.version}</version>
                 <configuration>
-<!--                    lancer npm dans dossier frontend-->
+                    <!--                    lancer npm dans dossier frontend-->
                     <workingDirectory>${frontend.dir}</workingDirectory>
-<!--                    où telecharfer node dans target -->
+                    <!--                    où telecharfer node dans target -->
                     <installDirectory>${project.build.directory}</installDirectory>
                 </configuration>
                 <executions>
@@ -175,7 +145,7 @@
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-<!--                            dans target/classes-->
+                            <!--                            dans target/classes-->
                             <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
                             <resources>
                                 <resource>

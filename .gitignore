@@ -1,13 +1,25 @@
-
 # ================= JAVA / MAVEN =================
 
 # Dossier de sortie de Maven : .class compilés, jar final, rapports de tests.
 # Apparaît quand : vous faites mvn compile / package / test, ou Build dans IntelliJ.
 target/
 
+# ...SAUF un éventuel dossier "target" qui serait un vrai package de sources.
+# Le "!" annule l'exclusion (doit être APRÈS "target/").
+!**/src/main/**/target/
+!**/src/test/**/target/
+
 # Fichiers Java compilés (bytecode), s'ils sont générés hors de target/.
 # Apparaît quand : on compile à la main avec javac dans le dossier des sources.
 *.class
+
+# Jar du Maven Wrapper (re-téléchargé automatiquement par mvnw).
+# Apparaît quand : vous lancez ./mvnw pour la première fois.
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Fichier d'aide généré par start.spring.io (liens vers la doc).
+# Apparaît quand : création du projet avec Spring Initializr.
+backend/HELP.md
 
 # ================= INTELLIJ =================
 
@@ -19,7 +31,12 @@ target/
 # Apparaît quand : IntelliJ importe le projet ou le pom.xml.
 *.iml
 
-# ================= ECLIPSE =================
+# Anciens formats de projet IntelliJ (workspace / projet).
+# Apparaît quand : projet ouvert avec une vieille config IntelliJ.
+*.iws
+*.ipr
+
+# ================= ECLIPSE / STS =================
 # (inutiles si personne n'utilise Eclipse : ignorés par sécurité)
 
 # Classpath Eclipse (liste des sources et jars).
@@ -38,9 +55,18 @@ target/
 # Apparaît quand : Eclipse + projet utilisant des annotation processors.
 .factorypath
 
+# Sources générées par les annotation processors dans Eclipse.
+# Apparaît quand : Eclipse exécute un annotation processor.
+.apt_generated
+
 # Configuration du plugin Spring pour Eclipse (Spring Tools).
 # Apparaît quand : ouverture d'un projet Spring dans Eclipse/STS.
 .springBeans
+
+# Cache de Spring Tools 4.
+# Apparaît quand : ouverture du projet dans STS 4 ou VS Code + Spring Tools.
+.sts4-cache
+
 
 # ================= FRONT : NPM / VITE =================
 
@@ -128,18 +154,6 @@ Thumbs.db
 
 # ================= BDD EMBARQUÉE =================
 
-# Base SQLite (un seul fichier = toute la BDD).
-# Apparaît quand : le backend démarre et crée/ouvre la base SQLite.
-*.db
-
-# Base H2 (fichier de données).
-# Apparaît quand : le backend démarre avec H2 en mode fichier.
-*.mv.db
-
-# Fichier de trace/erreurs de H2.
-# Apparaît quand : H2 rencontre une erreur et la journalise.
-*.trace.db
-
 # Base H2 générée par scripts/import-imdb.sql (et sa sauvegarde).
 /backend/db/
 
@@ -148,3 +162,9 @@ Thumbs.db
 # Datasets IMDb (plusieurs Go), à télécharger : voir README.
 data/
 
+# ================= SECRETS =================
+
+# Identifiants BDD + jeton TMDb, lus au démarrage par spring.config.import.
+# Apparaît quand : vous le créez à partir de backend/secrets.properties.example.
+# (le .example, lui, reste commité)
+backend/secrets.properties
