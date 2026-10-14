@@ -41,7 +41,7 @@ public class Watchlist {
 	private LocalDateTime watchedAt;
 	private LocalDateTime ratedAt;
 
-	protected Watchlist() {}
+	Watchlist() {}
 
 	public Watchlist(AppUser user, Title title, WatchlistStatus status) {
 		this.id = new WatchlistId();

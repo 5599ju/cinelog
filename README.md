@@ -80,20 +80,31 @@ Les identifiants sont la partie numérique des identifiants IMDb : `tt0133093` (
 2. **Générer la base.** L'application doit être arrêtée. Si le jar H2 n'est pas encore dans `~/.m2`, lancer d'abord une compilation (`./mvnw compile -Dskip.installnodenpm -Dskip.npm`) pour le télécharger. Ensuite, depuis `backend/` (l'import prend plusieurs minutes) :
 
     ```bash
-    java -cp ~/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar org.h2.tools.RunScript \
+    java -cp ~/.m2/repository/com/h2database/h2/2.5.250/h2-2.5.250.jar org.h2.tools.RunScript \
     -url "jdbc:h2:file:./db/cinelog" \
     -user sa \
     -script scripts/import-imdb.sql \
     -showResults
     ```
 
-3. **Ajouter la clé TMDb.** Créer le fichier `backend/secrets.properties` (ignoré par Git) avec la clé fournie par TMDb (lien: https://www.themoviedb.org/settings/api) :
+   Puis créer l'utilisateur de la base utilisé par l'application (mêmes valeurs que `DB_USER` / `DB_PASSWORD` à l'étape 3) :
+
+    ```bash
+    java -cp ~/.m2/repository/com/h2database/h2/2.5.250/h2-2.5.250.jar org.h2.tools.Shell \
+    -url "jdbc:h2:file:./db/cinelog" -user sa \
+    -sql "CREATE USER IF NOT EXISTS <DB_USER> PASSWORD '<DB_PASSWORD>' ADMIN"
+    ```
+
+3. **Ajouter les secrets.** Créer le fichier `backend/secrets.properties` (ignoré par Git) avec les identifiants de la base et la clé fournie par TMDb (lien: https://www.themoviedb.org/settings/api) :
 
    ```properties
+   DB_USER=<utilisateur H2>
+   DB_PASSWORD=<mot de passe H2>
    tmdb.api-token=<API Read Access Token TMDb>
    ```
 
 4. **Lancer le backend** depuis `backend/` avec `./mvnw spring-boot:run`.
+
 
 ### Tester la base
 
@@ -116,10 +127,10 @@ curl http://localhost:8080/api/persons/634240/titles          # titres d'une per
 curl -X POST "http://localhost:8080/api/tmdb/enrich?count=100"  # enrichissement TMDb en masse
 ```
 
-- **SQL** : la console web est sur http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./db/cinelog`, utilisateur `sa`, sans mot de passe). Quand l'application est arrêtée, on peut aussi utiliser le Shell :
+- **SQL** : quand l'application est arrêtée, on peut utiliser le Shell H2 :
 
 ```bash
-java -cp ~/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar org.h2.tools.Shell \
+java -cp ~/.m2/repository/com/h2database/h2/2.5.250/h2-2.5.250.jar org.h2.tools.Shell \
 -url "jdbc:h2:file:./db/cinelog" \
--user sa
+-user <DB_USER> -password <DB_PASSWORD>
 ```
