@@ -8,13 +8,11 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 
-// Ligne de title_person : le rôle est porté par le crédit, pas par la personne
-// (une même personne peut être ACTOR dans un titre et DIRECTOR dans un autre).
 @Entity
 @Table(name = "title_person")
-public class TitleCredit {
+public class TitlePerson {
 	@EmbeddedId
-	private TitleCreditId id;
+	private TitlePersonId id;
 	@MapsId("titleId")
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "title_id")
