@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.Test;
 
 class WatchlistTest {
@@ -51,5 +53,38 @@ class WatchlistTest {
 	void rateNotWatchedIsRejected() {
 		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.TO_WATCH);
 		assertThrows(IllegalStateException.class, () -> entry.rate(3));
+	}
+
+	@Test
+	void changeWatchedDateToPastDay() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		var lastWeek = LocalDate.now().minusDays(7);
+		entry.changeWatchedDate(lastWeek);
+		assertEquals(lastWeek.atStartOfDay(), entry.getWatchedAt());
+	}
+
+	@Test
+	void changeWatchedDateAcceptsToday() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		entry.changeWatchedDate(LocalDate.now());
+		assertEquals(LocalDate.now().atStartOfDay(), entry.getWatchedAt());
+	}
+
+	@Test
+	void futureWatchedDateIsRejected() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		assertThrows(IllegalArgumentException.class, () -> entry.changeWatchedDate(LocalDate.now().plusDays(1)));
+	}
+
+	@Test
+	void watchedDateOfNotWatchedIsRejected() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.TO_WATCH);
+		assertThrows(IllegalStateException.class, () -> entry.changeWatchedDate(LocalDate.now()));
+	}
+
+	@Test
+	void nullWatchedDateIsRejected() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		assertThrows(NullPointerException.class, () -> entry.changeWatchedDate(null));
 	}
 }

@@ -50,6 +50,11 @@ export function changeStatus(userId: number, titleId: number, status: WatchlistS
   return sendJson('PATCH', `${base(userId)}/${titleId}/status`, { status })
 }
 
+// date au format "AAAA-MM-JJ" (valeur d'un <input type="date">)
+export function changeWatchedDate(userId: number, titleId: number, watchedAt: string): Promise<WatchlistEntry> {
+  return sendJson('PUT', `${base(userId)}/${titleId}/watched-at`, { watchedAt })
+}
+
 export function rate(userId: number, titleId: number, rating: number): Promise<WatchlistEntry> {
   return sendJson('PUT', `${base(userId)}/${titleId}/rating`, { rating })
 }

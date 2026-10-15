@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPseudo } from '../composables/session'
 import {
-  addToWatchlist, changeStatus, getUserId, listWatchlist, rate, removeFromWatchlist, searchTitles,
+  addToWatchlist, changeStatus, changeWatchedDate, getUserId, listWatchlist, rate, removeFromWatchlist, searchTitles,
   type TitleResult, type WatchlistEntry, type WatchlistStatus
 } from '../api/watchlist'
 
@@ -82,6 +82,17 @@ const onStatus = (e: WatchlistEntry, status: WatchlistStatus) => run(async () =>
   replace(await changeStatus(userId.value!, e.titleId, status))
 })
 
+// Date choisie dans le calendrier ("AAAA-MM-JJ"), vide si l'utilisateur l'efface : on ignore
+const onWatchedDate = (e: WatchlistEntry, date: string) => run(async () => {
+  if (date) replace(await changeWatchedDate(userId.value!, e.titleId, date))
+})
+
+// Aujourd'hui en heure locale au format "AAAA-MM-JJ" (toISOString serait en UTC : décalé la nuit)
+function today(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 const onRate = (e: WatchlistEntry, stars: number) => run(async () => {
   replace(await rate(userId.value!, e.titleId, stars))
 })
@@ -107,14 +118,14 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 
     <UCard :class="card">
       <form class="flex flex-col sm:flex-row gap-3" @submit.prevent="onSearch">
-        <UInput v-model="query" placeholder="Rechercher un titre, ex : matrix" class="flex-1" :ui="{ base: input }" />
+        <UInput v-model="query" placeholder="Rechercher un titre" class="flex-1" :ui="{ base: input }" />
         <UButton type="submit" :class="button">Rechercher</UButton>
       </form>
-      <ul v-if="results.length" class="mt-4 flex flex-col gap-2">
+      <ul v-if="results.length" class="mt-4 flex flex-col gap-2 max-h-80 overflow-y-auto pr-2">
         <li v-for="t in results" :key="t.id" class="flex items-center justify-between gap-3">
           <span>{{ t.title }} <span class="opacity-70">({{ t.releaseYear ?? '?' }}, {{ t.type === 'MOVIE' ? 'film' : 'série' }}<template v-if="t.imdbRating">, {{ t.imdbRating }}/10</template>)</span></span>
           <UButton size="sm" :class="button" :disabled="inWatchlist(t.id)" @click="onAdd(t)">
-            {{ inWatchlist(t.id) ? 'Déjà ajouté' : 'Ajouter' }}
+            {{ inWatchlist(t.id) ? 'Ajouté' : 'Ajouter' }}
           </UButton>
         </li>
       </ul>
@@ -153,6 +164,15 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
               <option v-for="s in STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option>
             </select>
 
+            <label v-if="e.status === 'WATCHED'" class="flex flex-col gap-1 text-xs">
+              Vu le
+              <input
+                type="date" :value="e.watchedAt?.slice(0, 10)" :max="today()"
+                class="rounded px-2 py-1 bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)] [color-scheme:dark]"
+                @change="onWatchedDate(e, ($event.target as HTMLInputElement).value)"
+              />
+            </label>
+
             <div v-if="e.status === 'WATCHED'" class="flex gap-1" aria-label="Note">
               <button
                 v-for="n in 5" :key="n" class="text-xl leading-none"
@@ -163,12 +183,11 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
           </div>
         </div>
 
-        <div class="mt-3 flex items-center justify-between text-xs opacity-80">
-          <span>
+        <div class="mt-3 flex items-end justify-between gap-3 text-xs opacity-80">
+          <span class="min-w-0">
             {{ statusLabel(e.status) }} · ajouté le {{ formatDate(e.addedAt) }}
-            <template v-if="e.watchedAt"> · vu le {{ formatDate(e.watchedAt) }}</template>
           </span>
-          <button class="underline hover:text-[color:var(--cl-error)]" @click="onRemove(e)">Retirer</button>
+          <button class="shrink-0 underline hover:text-[color:var(--cl-error)]" @click="onRemove(e)">Retirer</button>
         </div>
       </UCard>
     </div>

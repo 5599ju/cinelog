@@ -1,5 +1,6 @@
 package fr.uge.cinelog.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -45,6 +46,12 @@ public class WatchlistController {
 		}
 	}
 
+	public record WatchedDateRequest(LocalDate watchedAt) {
+		public WatchedDateRequest {
+			Objects.requireNonNull(watchedAt);
+		}
+	}
+
 	public WatchlistController(WatchlistService watchlistService) {
 		this.watchlistService = watchlistService;
 	}
@@ -67,6 +74,13 @@ public class WatchlistController {
 	public WatchlistDto changeStatus(@PathVariable long userId, @PathVariable long titleId,
 			@RequestBody StatusRequest request) {
 		return watchlistService.changeStatus(userId, titleId, request.status());
+	}
+
+	// PUT /api/users/1/watchlist/133093/watched-at  {"watchedAt": "2026-10-10"}
+	@PutMapping("/{titleId}/watched-at")
+	public WatchlistDto changeWatchedDate(@PathVariable long userId, @PathVariable long titleId,
+			@RequestBody WatchedDateRequest request) {
+		return watchlistService.changeWatchedDate(userId, titleId, request.watchedAt());
 	}
 
 	// PUT /api/users/1/watchlist/133093/rating  {"rating": 4}

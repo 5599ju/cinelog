@@ -1,5 +1,6 @@
 package fr.uge.cinelog.model;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -51,14 +52,31 @@ public class Watchlist {
 		this.title = Objects.requireNonNull(title);
 		this.id = new WatchlistId(user.getId(), title.getId());
 		this.addedAt = LocalDateTime.now();
-		changeStatus(status);
+		applyStatus(status);
 	}
 
 	public void changeStatus(WatchlistStatus newStatus) {
+		applyStatus(newStatus);
+	}
+
+	// Privée : appelée par le constructeur sans risque de "this escape" (javac -Xlint).
+	private void applyStatus(WatchlistStatus newStatus) {
 		this.status = Objects.requireNonNull(newStatus);
 		if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
 			watchedAt = LocalDateTime.now();
 		}
+	}
+
+	// Date de visionnage choisie par l'utilisateur (vu avant aujourd'hui), seulement pour une œuvre vue
+	public void changeWatchedDate(LocalDate date) {
+		Objects.requireNonNull(date);
+		if (date.isAfter(LocalDate.now())) {
+			throw new IllegalArgumentException("date de visionnage dans le futur : " + date);
+		}
+		if (status != WatchlistStatus.WATCHED) {
+			throw new IllegalStateException("seule une œuvre vue a une date de visionnage");
+		}
+		watchedAt = date.atStartOfDay();
 	}
 
 	// Note de 1 à 5 étoiles, seulement pour une œuvre vue
