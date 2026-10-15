@@ -8,7 +8,7 @@ import jakarta.persistence.Enumerated;
 
 // Clé de title_person : (title_id, person_id, role).
 @Embeddable
-public class TitleCreditId {
+public class TitlePersonId {
 	private Long titleId;
 	private Long personId;
 	@Enumerated(EnumType.STRING)
@@ -18,7 +18,7 @@ public class TitleCreditId {
 
 	@Override
 	public boolean equals(Object o) {
-		return o instanceof TitleCreditId other
+		return o instanceof TitlePersonId other
 				&& Objects.equals(titleId, other.titleId)
 				&& Objects.equals(personId, other.personId)
 				&& role == other.role;

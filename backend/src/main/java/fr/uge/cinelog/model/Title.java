@@ -24,20 +24,20 @@ public class Title {
     private Integer duration;
     private Double imdbRating;
     private Long imdbVotes;
-    // Complétés depuis TMDb (NULL après l'import IMDb).
-    private Long tmdbId;
+    // Complétés depuis TMDb (NULL après l'import IMDb)
     private String synopsis;
     private String posterUrl;
     private String country;
-    private LocalDateTime tmdbFetchedAt;       // NULL = TMDb jamais interrogé
+    // NULL = TMDb jamais interrogé
+    private LocalDateTime tmdbFetchedAt;
     @ManyToMany
     @JoinTable(name = "title_genre",
                joinColumns = @JoinColumn(name = "title_id"),
                inverseJoinColumns = @JoinColumn(name = "genre_id"))
     private Set<Genre> genres;
-    // Acteurs et réalisateurs, avec leur rôle (table title_person).
+    // Acteurs et réalisateurs, avec leur rôle (table title_person)
     @OneToMany(mappedBy = "title")
-    private Set<TitleCredit> credits;
+    private Set<TitlePerson> credits;
 
     public Long getId() { return id; }
     public String getImdbId() { return imdbId; }
@@ -47,17 +47,14 @@ public class Title {
     public Integer getDuration() { return duration; }
     public Double getImdbRating() { return imdbRating; }
     public Long getImdbVotes() { return imdbVotes; }
-    public Long getTmdbId() { return tmdbId; }
     public String getSynopsis() { return synopsis; }
     public String getPosterUrl() { return posterUrl; }
     public String getCountry() { return country; }
     public LocalDateTime getTmdbFetchedAt() { return tmdbFetchedAt; }
     public Set<Genre> getGenres() { return genres; }
-    public Set<TitleCredit> getCredits() { return credits; }
+    public Set<TitlePerson> getCredits() { return credits; }
 
-    // Enregistre le résultat d'une interrogation TMDb (tmdbId NULL si TMDb ne connaît pas le titre).
-    public void applyTmdb(Long tmdbId, String synopsis, String posterUrl, String country) {
-    	this.tmdbId = tmdbId;
+    public void applyTmdb(String synopsis, String posterUrl, String country) {
     	this.synopsis = synopsis;
     	this.posterUrl = posterUrl;
     	this.country = country;
