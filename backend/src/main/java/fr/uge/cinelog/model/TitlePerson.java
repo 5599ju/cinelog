@@ -26,6 +26,6 @@ public class TitlePerson {
 
 	public Title getTitle() { return title; }
 	public Person getPerson() { return person; }
-	public PersonRole getRole() { return id.role(); }
+	public PersonRole getRole() { return id.getRole(); }
 	public Integer getOrdering() { return ordering; }
 }
