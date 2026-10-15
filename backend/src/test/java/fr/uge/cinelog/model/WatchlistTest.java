@@ -9,9 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 
 class WatchlistTest {
-
 	private static Watchlist entry(WatchlistStatus status) {
-		return new Watchlist(new AppUser("julie"), new Title(), status);
+		return new Watchlist(new User("julie"), new Title(), status);
 	}
 
 	@Test
@@ -26,8 +25,8 @@ class WatchlistTest {
 	@Test
 	void constructorRejectsNull() {
 		assertThrows(NullPointerException.class, () -> new Watchlist(null, new Title(), WatchlistStatus.TO_WATCH));
-		assertThrows(NullPointerException.class, () -> new Watchlist(new AppUser("julie"), null, WatchlistStatus.TO_WATCH));
-		assertThrows(NullPointerException.class, () -> new Watchlist(new AppUser("julie"), new Title(), null));
+		assertThrows(NullPointerException.class, () -> new Watchlist(new User("julie"), null, WatchlistStatus.TO_WATCH));
+		assertThrows(NullPointerException.class, () -> new Watchlist(new User("julie"), new Title(), null));
 	}
 
 	@Test
@@ -39,9 +38,13 @@ class WatchlistTest {
 	}
 
 	@Test
+	void newWatchedEntryHasWatchedAt() {
+		assertNotNull(entry(WatchlistStatus.WATCHED).getWatchedAt());
+	}
+
+	@Test
 	void changeStatusKeepsExistingWatchedAt() {
 		var entry = entry(WatchlistStatus.WATCHED);
-		entry.changeStatus(WatchlistStatus.WATCHED);
 		var first = entry.getWatchedAt();
 		entry.changeStatus(WatchlistStatus.WATCHING);
 		entry.changeStatus(WatchlistStatus.WATCHED);

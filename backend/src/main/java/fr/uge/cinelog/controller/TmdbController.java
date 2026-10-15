@@ -12,7 +12,6 @@ import fr.uge.cinelog.service.TmdbEnrichmentService;
 @RestController
 @RequestMapping("/api/tmdb")
 public class TmdbController {
-	// Environ 3 appels TMDb par titre : on reste raisonnable par requête.
 	private static final int MAX_BATCH = 500;
 
 	private final TmdbEnrichmentService tmdb;

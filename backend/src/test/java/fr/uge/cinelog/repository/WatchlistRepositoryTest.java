@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-import fr.uge.cinelog.model.AppUser;
+import fr.uge.cinelog.model.User;
 import fr.uge.cinelog.model.Watchlist;
 import fr.uge.cinelog.model.WatchlistStatus;
 
@@ -23,17 +23,17 @@ class WatchlistRepositoryTest {
 	private static final long INCEPTION = 1375666;
 
 	@Autowired WatchlistRepository watchlistRepository;
-	@Autowired AppUserRepository appUserRepository;
+	@Autowired UserRepository userRepository;
 	@Autowired TitleRepository titleRepository;
 
-	private Watchlist add(AppUser user, long titleId, WatchlistStatus status) {
+	private Watchlist add(User user, long titleId, WatchlistStatus status) {
 		var title = titleRepository.findById(titleId).orElseThrow();
 		return watchlistRepository.saveAndFlush(new Watchlist(user, title, status));
 	}
 
 	@Test
 	void saveAndFindByUserAndTitle() {
-		var user = appUserRepository.saveAndFlush(new AppUser("test-julie"));
+		var user = userRepository.saveAndFlush(new User("test-julie"));
 		add(user, MATRIX, WatchlistStatus.TO_WATCH);
 		var found = watchlistRepository.findByUser_IdAndTitle_Id(user.getId(), MATRIX).orElseThrow();
 		assertEquals(WatchlistStatus.TO_WATCH, found.getStatus());
@@ -42,7 +42,7 @@ class WatchlistRepositoryTest {
 
 	@Test
 	void findByUserNewestFirst() {
-		var user = appUserRepository.saveAndFlush(new AppUser("test-julie"));
+		var user = userRepository.saveAndFlush(new User("test-julie"));
 		add(user, MATRIX, WatchlistStatus.TO_WATCH);
 		add(user, INCEPTION, WatchlistStatus.WATCHING);
 		var titles = watchlistRepository.findByUser_IdOrderByAddedAtDesc(user.getId()).stream()
@@ -53,8 +53,8 @@ class WatchlistRepositoryTest {
 
 	@Test
 	void otherUserSeesNothing() {
-		var julie = appUserRepository.saveAndFlush(new AppUser("test-julie"));
-		var scander = appUserRepository.saveAndFlush(new AppUser("test-scander"));
+		var julie = userRepository.saveAndFlush(new User("test-julie"));
+		var scander = userRepository.saveAndFlush(new User("test-scander"));
 		add(julie, MATRIX, WatchlistStatus.TO_WATCH);
 		assertTrue(watchlistRepository.findByUser_IdOrderByAddedAtDesc(scander.getId()).isEmpty());
 		assertTrue(watchlistRepository.findByUser_IdAndTitle_Id(scander.getId(), MATRIX).isEmpty());
@@ -62,7 +62,7 @@ class WatchlistRepositoryTest {
 
 	@Test
 	void statusAndRatingArePersisted() {
-		var user = appUserRepository.saveAndFlush(new AppUser("test-julie"));
+		var user = userRepository.saveAndFlush(new User("test-julie"));
 		var entry = add(user, MATRIX, WatchlistStatus.TO_WATCH);
 		entry.changeStatus(WatchlistStatus.WATCHED);
 		entry.rate(4);

@@ -3,15 +3,18 @@ package fr.uge.cinelog.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import fr.uge.cinelog.model.Watchlist;
 import fr.uge.cinelog.model.WatchlistId;
 
 public interface WatchlistRepository extends JpaRepository<Watchlist, WatchlistId> {
-	// Toute la watchlist d'un utilisateur, les derniers ajouts d'abord
+	// Renvoie toute la watchlist d'un utilisateur, affiche d'abord les derniers ajouts
+	// Charge les titres dans la même requête (sinon une requête par titre)
+	@EntityGraph(attributePaths = "title")
 	List<Watchlist> findByUser_IdOrderByAddedAtDesc(Long userId);
 
-	// La ligne (utilisateur, titre), si le titre est dans sa watchlist
+	// Cherche une ligne (utilisateur, titre), si le titre est dans sa watchlist
 	Optional<Watchlist> findByUser_IdAndTitle_Id(Long userId, Long titleId);
 }

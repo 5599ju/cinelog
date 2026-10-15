@@ -15,7 +15,7 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 
 // Ligne de watchlist : une par couple (utilisateur, titre), avec statut, note
-// personnelle et dates.
+// personnelle et dates
 @Entity
 @Table(name = "watchlist")
 public class Watchlist {
@@ -47,39 +47,13 @@ public class Watchlist {
 	Watchlist() {}
 
 	public Watchlist(User user, Title title, WatchlistStatus status) {
-		this.id = new WatchlistId();
 		this.user = Objects.requireNonNull(user);
 		this.title = Objects.requireNonNull(title);
-		this.status = Objects.requireNonNull(status);
+		this.id = new WatchlistId(user.getId(), title.getId());
 		this.addedAt = LocalDateTime.now();
+		changeStatus(status);
 	}
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 425f3ef199877f1e314480d84444cd25d35a1517
-	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
-	public void changeStatus(WatchlistStatus newStatus) {
-		this.status = Objects.requireNonNull(newStatus);
-		if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
-			watchedAt = LocalDateTime.now();
-		}
-	}
-
-	// Note de 1 à 5 étoiles, seulement pour une œuvre vue
-	public void rate(int stars) {
-		if (stars < RATING_MIN || stars > RATING_MAX) {
-			throw new IllegalArgumentException("note entre " + RATING_MIN + " et " + RATING_MAX + " : " + stars);
-		}
-		if (status != WatchlistStatus.WATCHED) {
-			throw new IllegalStateException("on ne peut noter qu'une œuvre vue");
-		}
-		rating = stars;
-		ratedAt = LocalDateTime.now();
-	}
-
-<<<<<<< HEAD
-	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
 	public void changeStatus(WatchlistStatus newStatus) {
 		this.status = Objects.requireNonNull(newStatus);
 		if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
@@ -100,11 +74,6 @@ public class Watchlist {
 	}
 
 	public User getUser() { return user; }
-=======
-=======
->>>>>>> 425f3ef199877f1e314480d84444cd25d35a1517
-	public AppUser getUser() { return user; }
->>>>>>> origin/main
 	public Title getTitle() { return title; }
 	public WatchlistStatus getStatus() { return status; }
 	public Integer getRating() { return rating; }
