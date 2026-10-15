@@ -10,6 +10,9 @@ import fr.uge.cinelog.model.Title;
 public interface TitleRepository extends JpaRepository<Title, Long> {
 	List<Title> findByTitleIgnoreCase(String title);
 
+	// Titres contenant le texte, sans tenir compte de la casse, les plus connus d'abord
+	List<Title> findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(String text, Limit limit);
+
 	// Titres auxquels une personne a participé (acteur ou réalisateur).
 	List<Title> findDistinctByCredits_Person_Id(Long personId);
 

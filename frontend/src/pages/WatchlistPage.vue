@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPseudo } from '../composables/session'
 import {
@@ -59,9 +59,19 @@ onMounted(async () => {
   loading.value = false
 })
 
+const MIN_SEARCH_LENGTH = 2
+
 const onSearch = () => run(async () => {
-  results.value = query.value.trim() ? await searchTitles(query.value.trim()) : []
-  searched.value = true
+  const text = query.value.trim()
+  searched.value = text.length >= MIN_SEARCH_LENGTH
+  results.value = searched.value ? await searchTitles(text) : []
+})
+
+// Recherche pendant la frappe, 300 ms après la dernière touche
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(query, () => {
+  clearTimeout(timer)
+  timer = setTimeout(onSearch, 300)
 })
 
 const onAdd = (t: TitleResult) => run(async () => {
@@ -97,18 +107,18 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 
     <UCard :class="card">
       <form class="flex flex-col sm:flex-row gap-3" @submit.prevent="onSearch">
-        <UInput v-model="query" placeholder="Titre exact, ex : The Matrix" class="flex-1" :ui="{ base: input }" />
+        <UInput v-model="query" placeholder="Rechercher un titre, ex : matrix" class="flex-1" :ui="{ base: input }" />
         <UButton type="submit" :class="button">Rechercher</UButton>
       </form>
       <ul v-if="results.length" class="mt-4 flex flex-col gap-2">
         <li v-for="t in results" :key="t.id" class="flex items-center justify-between gap-3">
-          <span>{{ t.title }} <span class="opacity-70">({{ t.releaseYear ?? '?' }}, {{ t.type === 'MOVIE' ? 'film' : 'série' }})</span></span>
+          <span>{{ t.title }} <span class="opacity-70">({{ t.releaseYear ?? '?' }}, {{ t.type === 'MOVIE' ? 'film' : 'série' }}<template v-if="t.imdbRating">, {{ t.imdbRating }}/10</template>)</span></span>
           <UButton size="sm" :class="button" :disabled="inWatchlist(t.id)" @click="onAdd(t)">
             {{ inWatchlist(t.id) ? 'Déjà ajouté' : 'Ajouter' }}
           </UButton>
         </li>
       </ul>
-      <p v-else-if="searched" class="mt-4 text-sm opacity-70">Aucun titre ne porte exactement ce nom.</p>
+      <p v-else-if="searched" class="mt-4 text-sm opacity-70">Aucun titre trouvé.</p>
     </UCard>
 
     <p v-if="error" class="text-sm text-[color:var(--cl-error)]">{{ error }}</p>

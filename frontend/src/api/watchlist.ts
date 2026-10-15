@@ -18,12 +18,13 @@ export interface WatchlistEntry {
   ratedAt: string | null
 }
 
-/** Champs de TitleDto utilisés par la recherche */
+/** Miroir du record Java TitleSummaryDto */
 export interface TitleResult {
   id: number
   title: string
   type: TitleType
   releaseYear: number | null
+  imdbRating: number | null
   posterUrl: string | null
 }
 
@@ -57,7 +58,7 @@ export function removeFromWatchlist(userId: number, titleId: number): Promise<vo
   return deleteJson(`${base(userId)}/${titleId}`)
 }
 
-// Recherche par titre exact (sans tenir compte de la casse)
-export function searchTitles(title: string): Promise<TitleResult[]> {
-  return getJson<TitleResult[]>(`/api/titles?title=${encodeURIComponent(title)}`)
+// Titres contenant le texte (sans tenir compte de la casse), les plus votés d'abord
+export function searchTitles(text: string): Promise<TitleResult[]> {
+  return getJson<TitleResult[]>(`/api/titles/search?q=${encodeURIComponent(text)}`)
 }

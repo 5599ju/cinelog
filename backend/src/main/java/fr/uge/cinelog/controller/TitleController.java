@@ -10,11 +10,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.uge.cinelog.dto.TitleDto;
+import fr.uge.cinelog.dto.TitleSummaryDto;
 import fr.uge.cinelog.service.CatalogService;
 
 @RestController
 @RequestMapping("/api/titles")
 public class TitleController {
+	private static final int MIN_SEARCH_LENGTH = 2;
+	private static final int MAX_SEARCH_RESULTS = 20;
+
 	private final CatalogService catalogService;
 
 	public TitleController(CatalogService catalogService) {
@@ -31,5 +35,14 @@ public class TitleController {
 	@GetMapping
 	public List<TitleDto> byTitle(@RequestParam String title) {
 		return catalogService.findByTitle(title);
+	}
+
+	// GET /api/titles/search?q=matrix : titres contenant le texte, 20 au plus, les plus votés d'abord
+	@GetMapping("/search")
+	public ResponseEntity<List<TitleSummaryDto>> search(@RequestParam String q) {
+		if (q.strip().length() < MIN_SEARCH_LENGTH) {
+			return ResponseEntity.badRequest().build();
+		}
+		return ResponseEntity.ok(catalogService.search(q, MAX_SEARCH_RESULTS));
 	}
 }

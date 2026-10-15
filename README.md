@@ -121,6 +121,7 @@ Les identifiants sont la partie numérique des identifiants IMDb : `tt0133093` (
 ```bash
 curl http://localhost:8080/api/titles/133093                  # un titre (enrichi par TMDb à la 1re consultation)
 curl "http://localhost:8080/api/titles?title=the%20matrix"    # recherche par titre exact, sans tenir compte de la casse
+curl "http://localhost:8080/api/titles/search?q=matrix"       # titres contenant le texte, 20 au plus, les plus votés d'abord
 curl http://localhost:8080/api/persons/634240                 # une personne
 curl "http://localhost:8080/api/persons?name=christopher%20nolan"
 curl http://localhost:8080/api/persons/634240/titles          # titres d'une personne

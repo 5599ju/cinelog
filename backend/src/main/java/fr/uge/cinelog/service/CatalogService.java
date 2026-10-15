@@ -3,6 +3,7 @@ package fr.uge.cinelog.service;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,6 +12,7 @@ import fr.uge.cinelog.repository.TitleRepository;
 import fr.uge.cinelog.tmdb.TmdbProperties;
 import fr.uge.cinelog.dto.PersonDto;
 import fr.uge.cinelog.dto.TitleDto;
+import fr.uge.cinelog.dto.TitleSummaryDto;
 
 @Service
 @Transactional(readOnly = true)
@@ -41,6 +43,11 @@ public class CatalogService {
 
 	public List<TitleDto> findByTitle(String title) {
 		return titleRepository.findByTitleIgnoreCase(title).stream().map(TitleDto::from).toList();
+	}
+
+	public List<TitleSummaryDto> search(String text, int max) {
+		return titleRepository.findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(text.strip(), Limit.of(max))
+				.stream().map(TitleSummaryDto::from).toList();
 	}
 
 	@Transactional
