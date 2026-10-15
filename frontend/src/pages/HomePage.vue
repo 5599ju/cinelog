@@ -1,11 +1,11 @@
 <script setup lang="ts">
-function go(): void {
-  alert('TEST !')
-}
+import { getPseudo } from '../composables/session'
+
+const pseudo = getPseudo()
 </script>
 
 <template>
-  <div class="p-8"> 
-    <UButton @click="go">TEST</UButton>
+  <div class="min-h-screen p-4">
+    <h1 class="text-2xl font-bold">{{ pseudo }}</h1>
   </div>
 </template>

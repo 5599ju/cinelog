@@ -1,2 +1,24 @@
-@import "tailwindcss"; 
-@import "@nuxt/ui";    
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+:root {
+  --cl-primary: #1a1612;          /* fond de page, fond input */
+  --cl-secondary: #2e2519;        /* trame, fond carte */
+  --cl-tertiary: #c96b55;         /* terracotta */
+  --cl-tertiary-hover: #b55d48;
+  --cl-tertiary-active: #a04f3c;
+  --cl-quaternary: #d8c393;       /* crème */
+  --cl-white: #ffffff;
+  --cl-black: #000000;
+  --cl-error: #e5735c;
+
+  --ui-primary: var(--cl-quaternary);  /* remplace le vert de Nuxt UI (focus, contours) */
+}
+
+body {
+  background-color: var(--cl-primary);
+  background-image: radial-gradient(circle, var(--cl-secondary) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+  background-attachment: fixed;
+  min-height: 100vh;
+}
