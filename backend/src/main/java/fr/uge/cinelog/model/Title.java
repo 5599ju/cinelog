@@ -24,20 +24,20 @@ public class Title {
     private Integer duration;
     private Double imdbRating;
     private Long imdbVotes;
-    // Complétés depuis TMDb (NULL après l'import IMDb)
+    // Complétés depuis TMDb (NULL après l'import IMDb).
+    private Long tmdbId;
     private String synopsis;
     private String posterUrl;
     private String country;
-    // NULL = TMDb jamais interrogé
-    private LocalDateTime tmdbFetchedAt;
+    private LocalDateTime tmdbFetchedAt;       // NULL = TMDb jamais interrogé
     @ManyToMany
     @JoinTable(name = "title_genre",
                joinColumns = @JoinColumn(name = "title_id"),
                inverseJoinColumns = @JoinColumn(name = "genre_id"))
     private Set<Genre> genres;
-    // Acteurs et réalisateurs, avec leur rôle (table title_person)
+    // Acteurs et réalisateurs, avec leur rôle (table title_person).
     @OneToMany(mappedBy = "title")
-    private Set<TitlePerson> credits;
+    private Set<TitleCredit> credits;
 
     public Long getId() { return id; }
     public String getImdbId() { return imdbId; }
@@ -47,14 +47,17 @@ public class Title {
     public Integer getDuration() { return duration; }
     public Double getImdbRating() { return imdbRating; }
     public Long getImdbVotes() { return imdbVotes; }
+    public Long getTmdbId() { return tmdbId; }
     public String getSynopsis() { return synopsis; }
     public String getPosterUrl() { return posterUrl; }
     public String getCountry() { return country; }
     public LocalDateTime getTmdbFetchedAt() { return tmdbFetchedAt; }
     public Set<Genre> getGenres() { return genres; }
-    public Set<TitlePerson> getCredits() { return credits; }
+    public Set<TitleCredit> getCredits() { return credits; }
 
-    public void applyTmdb(String synopsis, String posterUrl, String country) {
+    // Enregistre le résultat d'une interrogation TMDb (tmdbId NULL si TMDb ne connaît pas le titre).
+    public void applyTmdb(Long tmdbId, String synopsis, String posterUrl, String country) {
+    	this.tmdbId = tmdbId;
     	this.synopsis = synopsis;
     	this.posterUrl = posterUrl;
     	this.country = country;

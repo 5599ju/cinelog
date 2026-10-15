@@ -6,9 +6,10 @@ import java.util.List;
 import fr.uge.cinelog.model.Genre;
 import fr.uge.cinelog.model.PersonRole;
 import fr.uge.cinelog.model.Title;
-import fr.uge.cinelog.model.TitlePerson;
+import fr.uge.cinelog.model.TitleCredit;
 import fr.uge.cinelog.model.TitleType;
 
+// Ce qui est renvoyé en JSON : on n'expose pas l'entité directement (collections lazy).
 public record TitleDto(Long id, String imdbId, String title, TitleType type, Integer releaseYear,
 		Integer duration, Double imdbRating, String synopsis, String posterUrl, String country,
 		List<String> genres, List<String> directors, List<String> actors) {
@@ -25,7 +26,7 @@ public record TitleDto(Long id, String imdbId, String title, TitleType type, Int
 	private static List<String> names(Title t, PersonRole role) {
 		return t.getCredits().stream()
 				.filter(c -> c.getRole() == role)
-				.sorted(Comparator.comparing(TitlePerson::getOrdering, Comparator.nullsLast(Comparator.naturalOrder())))
+				.sorted(Comparator.comparing(TitleCredit::getOrdering, Comparator.nullsLast(Comparator.naturalOrder())))
 				.map(c -> c.getPerson().getName())
 				.toList();
 	}

@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS title (
     imdb_votes      BIGINT,
     episode_count   INTEGER,                     -- NULL pour un film
     -- Absents des fichiers IMDb : NULL à l'import, remplis depuis TMDb.
+    tmdb_id         BIGINT,
     synopsis        VARCHAR(4000),
     poster_url      VARCHAR(500),
     country         VARCHAR(100),
