@@ -47,11 +47,11 @@ public class Watchlist {
 	Watchlist() {}
 
 	public Watchlist(AppUser user, Title title, WatchlistStatus status) {
+		this.id = new WatchlistId();
 		this.user = Objects.requireNonNull(user);
 		this.title = Objects.requireNonNull(title);
-		this.id = new WatchlistId(user.getId(), title.getId());
+		this.status = Objects.requireNonNull(status);
 		this.addedAt = LocalDateTime.now();
-		changeStatus(status);
 	}
 
 	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
