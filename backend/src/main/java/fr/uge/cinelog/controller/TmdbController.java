@@ -28,7 +28,7 @@ public class TmdbController {
 	public ResponseEntity<EnrichResponse> enrich(@RequestParam(defaultValue = "100") int count) {
 		if (!tmdb.isEnabled()) {
 			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-					.body(new EnrichResponse(null, "tmdb.api-token absent : voir le README (backend/secrets.properties)"));
+					.body(new EnrichResponse(null, "tmdb.api-token absent : voir le README (secrets.properties)"));
 		}
 		return ResponseEntity.ok(new EnrichResponse(tmdb.enrichBatch(Math.clamp(count, 1, MAX_BATCH)), null));
 	}

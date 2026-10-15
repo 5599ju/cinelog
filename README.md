@@ -95,7 +95,7 @@ Les identifiants sont la partie numérique des identifiants IMDb : `tt0133093` (
     -sql "CREATE USER IF NOT EXISTS <DB_USER> PASSWORD '<DB_PASSWORD>' ADMIN"
     ```
 
-3. **Ajouter les secrets.** Créer le fichier `backend/secrets.properties` (ignoré par Git) avec les identifiants de la base et la clé fournie par TMDb (lien: https://www.themoviedb.org/settings/api) :
+3. **Ajouter les secrets.** Créer le fichier `secrets.properties` à la racine du projet (ignoré par Git) avec les identifiants de la base et la clé fournie par TMDb (lien: https://www.themoviedb.org/settings/api) :
 
    ```properties
    DB_USER=<utilisateur H2>
