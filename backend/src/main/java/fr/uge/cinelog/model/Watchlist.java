@@ -19,6 +19,9 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "watchlist")
 public class Watchlist {
+	private static final int RATING_MIN = 1;
+	private static final int RATING_MAX = 5;
+
 	@EmbeddedId
 	private WatchlistId id;
 	@MapsId("userId")
@@ -52,6 +55,9 @@ public class Watchlist {
 	}
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 425f3ef199877f1e314480d84444cd25d35a1517
 	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
 	public void changeStatus(WatchlistStatus newStatus) {
 		this.status = Objects.requireNonNull(newStatus);
@@ -72,6 +78,7 @@ public class Watchlist {
 		ratedAt = LocalDateTime.now();
 	}
 
+<<<<<<< HEAD
 	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
 	public void changeStatus(WatchlistStatus newStatus) {
 		this.status = Objects.requireNonNull(newStatus);
@@ -94,6 +101,8 @@ public class Watchlist {
 
 	public User getUser() { return user; }
 =======
+=======
+>>>>>>> 425f3ef199877f1e314480d84444cd25d35a1517
 	public AppUser getUser() { return user; }
 >>>>>>> origin/main
 	public Title getTitle() { return title; }
