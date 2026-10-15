@@ -1,7 +1,5 @@
 package fr.uge.cinelog.controller;
 
-import java.util.Map;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,17 +17,20 @@ public class TmdbController {
 
 	private final TmdbEnrichmentService tmdb;
 
+	// Réponse JSON de /enrich : nombre de titres traités, ou message d'erreur.
+	public record EnrichResponse(Integer processed, String error) {}
+
 	public TmdbController(TmdbEnrichmentService tmdb) {
 		this.tmdb = tmdb;
 	}
 
 	// POST /api/tmdb/enrich?count=100 : complète les titres les plus votés pas encore interrogés.
 	@PostMapping("/enrich")
-	public ResponseEntity<Map<String, Object>> enrich(@RequestParam(defaultValue = "100") int count) {
+	public ResponseEntity<EnrichResponse> enrich(@RequestParam(defaultValue = "100") int count) {
 		if (!tmdb.isEnabled()) {
 			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-					.body(Map.of("error", "tmdb.api-token absent : voir le README (backend/secrets.properties)"));
+					.body(new EnrichResponse(null, "tmdb.api-token absent : voir le README (backend/secrets.properties)"));
 		}
-		return ResponseEntity.ok(Map.of("processed", tmdb.enrichBatch(Math.clamp(count, 1, MAX_BATCH))));
+		return ResponseEntity.ok(new EnrichResponse(tmdb.enrichBatch(Math.clamp(count, 1, MAX_BATCH)), null));
 	}
 }

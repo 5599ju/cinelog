@@ -19,6 +19,9 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "watchlist")
 public class Watchlist {
+	private static final int RATING_MIN = 1;
+	private static final int RATING_MAX = 5;
+
 	@EmbeddedId
 	private WatchlistId id;
 	@MapsId("userId")
@@ -41,7 +44,7 @@ public class Watchlist {
 	private LocalDateTime watchedAt;
 	private LocalDateTime ratedAt;
 
-	protected Watchlist() {}
+	Watchlist() {}
 
 	public Watchlist(User user, Title title, WatchlistStatus status) {
 		this.id = new WatchlistId();
@@ -49,6 +52,46 @@ public class Watchlist {
 		this.title = Objects.requireNonNull(title);
 		this.status = Objects.requireNonNull(status);
 		this.addedAt = LocalDateTime.now();
+	}
+
+	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
+	public void changeStatus(WatchlistStatus newStatus) {
+		this.status = Objects.requireNonNull(newStatus);
+		if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
+			watchedAt = LocalDateTime.now();
+		}
+	}
+
+	// Note de 1 à 5 étoiles, seulement pour une œuvre vue
+	public void rate(int stars) {
+		if (stars < RATING_MIN || stars > RATING_MAX) {
+			throw new IllegalArgumentException("note entre " + RATING_MIN + " et " + RATING_MAX + " : " + stars);
+		}
+		if (status != WatchlistStatus.WATCHED) {
+			throw new IllegalStateException("on ne peut noter qu'une œuvre vue");
+		}
+		rating = stars;
+		ratedAt = LocalDateTime.now();
+	}
+
+	// Passer à WATCHED date le visionnage à maintenant, sauf s'il est déjà daté
+	public void changeStatus(WatchlistStatus newStatus) {
+		this.status = Objects.requireNonNull(newStatus);
+		if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
+			watchedAt = LocalDateTime.now();
+		}
+	}
+
+	// Note de 1 à 5 étoiles, seulement pour une œuvre vue
+	public void rate(int stars) {
+		if (stars < RATING_MIN || stars > RATING_MAX) {
+			throw new IllegalArgumentException("note entre " + RATING_MIN + " et " + RATING_MAX + " : " + stars);
+		}
+		if (status != WatchlistStatus.WATCHED) {
+			throw new IllegalStateException("on ne peut noter qu'une œuvre vue");
+		}
+		rating = stars;
+		ratedAt = LocalDateTime.now();
 	}
 
 	public User getUser() { return user; }

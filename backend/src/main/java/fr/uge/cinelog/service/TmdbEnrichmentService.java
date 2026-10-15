@@ -18,13 +18,11 @@ import fr.uge.cinelog.tmdb.TmdbProperties;
 import fr.uge.cinelog.tmdb.TmdbResponses.Details;
 import fr.uge.cinelog.tmdb.TmdbResponses.Result;
 
-// Complète la base avec les données absentes des fichiers IMDb :
-// synopsis, affiche et pays d'un titre, photo d'une personne.
+// Complète la base avec les données absentes des fichiers IMDb
 @Service
 public class TmdbEnrichmentService {
 	private static final Logger LOGGER = LoggerFactory.getLogger(TmdbEnrichmentService.class);
 	private static final String FALLBACK_LANGUAGE = "en-US";
-	// Tailles des colonnes dans scripts/import-imdb.sql.
 	private static final int SYNOPSIS_MAX = 4000;
 	private static final int COUNTRY_MAX = 100;
 
@@ -42,8 +40,7 @@ public class TmdbEnrichmentService {
 		return properties.isConfigured();
 	}
 
-	// Interroge TMDb si ce titre ne l'a jamais été. À appeler dans une transaction :
-	// la modification de l'entité est enregistrée à la fin de celle-ci.
+	// Interroge TMDb si ce titre ne l'a jamais été
 	public void enrichIfNeeded(Title title) {
 		if (!isEnabled() || title.getTmdbFetchedAt() != null) {
 			return;
@@ -51,7 +48,6 @@ public class TmdbEnrichmentService {
 		try {
 			enrich(title);
 		} catch (RestClientException e) {
-			// Pas de tmdbFetchedAt : on réessaiera à la prochaine consultation.
 			LOGGER.warn("TMDb indisponible pour {} : {}", title.getImdbId(), e.getMessage());
 		}
 	}
@@ -60,7 +56,7 @@ public class TmdbEnrichmentService {
 		var found = client.findByImdbId(title.getImdbId());
 		var results = title.getType() == TitleType.MOVIE ? found.movieResults() : found.tvResults();
 		if (results == null || results.isEmpty()) {
-			title.applyTmdb(null, null, null, null);   // inconnu de TMDb : ne pas redemander
+			title.applyTmdb(null, null, null);
 			return;
 		}
 		var result = results.getFirst();
@@ -69,7 +65,7 @@ public class TmdbEnrichmentService {
 		if (overview == null || overview.isBlank()) {
 			overview = details(title.getType(), result, FALLBACK_LANGUAGE).overview();
 		}
-		title.applyTmdb(details.id(),
+		title.applyTmdb(
 				truncate(blankToNull(overview), SYNOPSIS_MAX),
 				client.imageUrl(details.posterPath()).orElse(null),
 				truncate(countries(details.originCountry()), COUNTRY_MAX));
@@ -81,7 +77,8 @@ public class TmdbEnrichmentService {
 				: client.tvDetails(result.id(), language);
 	}
 
-	// Photo d'une personne, si elle n'en a pas encore.
+	
+
 	public void enrichIfNeeded(Person person) {
 		if (!isEnabled() || person.getPhotoUrl() != null) {
 			return;
@@ -96,7 +93,7 @@ public class TmdbEnrichmentService {
 		}
 	}
 
-	// Complète les titres jamais interrogés, les plus votés d'abord. Renvoie le nombre traité.
+	// Complète les titres jamais interrogés, les plus votés d'abord, et renvoie le nombre traité.
 	@Transactional
 	public int enrichBatch(int count) {
 		if (!isEnabled()) {
@@ -108,7 +105,6 @@ public class TmdbEnrichmentService {
 		return titles.size();
 	}
 
-	// Codes pays ISO 3166-1 ("US, GB").
 	private static String countries(List<String> codes) {
 		return codes == null || codes.isEmpty() ? null : String.join(", ", codes);
 	}
