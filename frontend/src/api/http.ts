@@ -1,6 +1,6 @@
 async function errorFrom(res: Response, url: string): Promise<Error> {
   const body = await res.json().catch(() => null)                     // pas du JSON (ex : 500 brut) → null
-  return new Error(body?.message ?? `HTTP ${res.status} sur ${url}`)  // message du back, sinon message générique
+  return new Error(body?.message ?? body?.detail ?? `HTTP ${res.status} sur ${url}`)  // message du back (detail pour un ProblemDetail), sinon message générique
 }
 
 // GET
@@ -19,4 +19,21 @@ export async function postJson<B, T>(url: string, body: B): Promise<T> {
   })
   if (!res.ok) throw await errorFrom(res, url)
   return res.json() as Promise<T>
+}
+
+// PATCH, PUT
+export async function sendJson<B, T>(method: 'PATCH' | 'PUT', url: string, body: B): Promise<T> {
+  const res = await fetch(url, {
+    method,                                                                 // modification de données
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body)
+  })
+  if (!res.ok) throw await errorFrom(res, url)
+  return res.json() as Promise<T>
+}
+
+// DELETE
+export async function deleteJson(url: string): Promise<void> {
+  const res = await fetch(url, { method: 'DELETE' })
+  if (!res.ok) throw await errorFrom(res, url)                              // 204 : pas de corps à lire
 }

@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getPseudo } from '../composables/session'
+import {
+  addToWatchlist, changeStatus, getUserId, listWatchlist, rate, removeFromWatchlist, searchTitles,
+  type TitleResult, type WatchlistEntry, type WatchlistStatus
+} from '../api/watchlist'
+
+const STATUSES: { value: WatchlistStatus, label: string }[] = [
+  { value: 'TO_WATCH', label: 'À voir' },
+  { value: 'WATCHING', label: 'En cours' },
+  { value: 'WATCHED', label: 'Vu' },
+]
+const statusLabel = (s: WatchlistStatus) => STATUSES.find(x => x.value === s)!.label
+
+const router = useRouter()
+const pseudo = getPseudo()
+const userId = ref<number | null>(null)
+const entries = ref<WatchlistEntry[]>([])
+const filter = ref<WatchlistStatus | 'ALL'>('ALL')
+const loading = ref(true)
+const error = ref('')
+
+const query = ref('')
+const results = ref<TitleResult[]>([])
+const searched = ref(false)
+
+const shown = computed(() =>
+  filter.value === 'ALL' ? entries.value : entries.value.filter(e => e.status === filter.value))
+const count = (s: WatchlistStatus | 'ALL') =>
+  s === 'ALL' ? entries.value.length : entries.value.filter(e => e.status === s).length
+const inWatchlist = (titleId: number) => entries.value.some(e => e.titleId === titleId)
+
+// Lance un appel au back et affiche son message d'erreur s'il échoue
+async function run(action: () => Promise<void>) {
+  error.value = ''
+  try {
+    await action()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
+// Remplace la ligne modifiée par celle renvoyée par le back
+function replace(updated: WatchlistEntry) {
+  entries.value = entries.value.map(e => e.titleId === updated.titleId ? updated : e)
+}
+
+onMounted(async () => {
+  if (!pseudo) {
+    await router.push('/')
+    return
+  }
+  await run(async () => {
+    userId.value = await getUserId(pseudo)
+    entries.value = await listWatchlist(userId.value)
+  })
+  loading.value = false
+})
+
+const onSearch = () => run(async () => {
+  results.value = query.value.trim() ? await searchTitles(query.value.trim()) : []
+  searched.value = true
+})
+
+const onAdd = (t: TitleResult) => run(async () => {
+  entries.value = [await addToWatchlist(userId.value!, t.id, 'TO_WATCH'), ...entries.value]
+})
+
+const onStatus = (e: WatchlistEntry, status: WatchlistStatus) => run(async () => {
+  replace(await changeStatus(userId.value!, e.titleId, status))
+})
+
+const onRate = (e: WatchlistEntry, stars: number) => run(async () => {
+  replace(await rate(userId.value!, e.titleId, stars))
+})
+
+const onRemove = (e: WatchlistEntry) => run(async () => {
+  await removeFromWatchlist(userId.value!, e.titleId)
+  entries.value = entries.value.filter(x => x.titleId !== e.titleId)
+})
+
+const formatDate = (d: string) => new Date(d).toLocaleDateString('fr-FR')
+
+const card = 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] ring-[color:var(--cl-quaternary)] shadow-[8px_8px_0_var(--cl-quaternary)]'
+const button = 'justify-center bg-[color:var(--cl-tertiary)] hover:bg-[color:var(--cl-tertiary-hover)] active:bg-[color:var(--cl-tertiary-active)] focus-visible:outline-[color:var(--cl-quaternary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]'
+const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[color:var(--cl-quaternary)] focus-visible:ring-[color:var(--cl-quaternary)] placeholder:text-[color:var(--cl-white)]'
+</script>
+
+<template>
+  <div class="min-h-screen p-4 flex flex-col gap-6 max-w-5xl mx-auto text-[color:var(--cl-quaternary)]">
+    <header class="flex items-center justify-between gap-4">
+      <h1 class="text-2xl font-bold text-[color:var(--cl-tertiary)]">Watchlist de {{ pseudo }}</h1>
+      <UButton to="/home" :class="button">Accueil</UButton>
+    </header>
+
+    <UCard :class="card">
+      <form class="flex flex-col sm:flex-row gap-3" @submit.prevent="onSearch">
+        <UInput v-model="query" placeholder="Titre exact, ex : The Matrix" class="flex-1" :ui="{ base: input }" />
+        <UButton type="submit" :class="button">Rechercher</UButton>
+      </form>
+      <ul v-if="results.length" class="mt-4 flex flex-col gap-2">
+        <li v-for="t in results" :key="t.id" class="flex items-center justify-between gap-3">
+          <span>{{ t.title }} <span class="opacity-70">({{ t.releaseYear ?? '?' }}, {{ t.type === 'MOVIE' ? 'film' : 'série' }})</span></span>
+          <UButton size="sm" :class="button" :disabled="inWatchlist(t.id)" @click="onAdd(t)">
+            {{ inWatchlist(t.id) ? 'Déjà ajouté' : 'Ajouter' }}
+          </UButton>
+        </li>
+      </ul>
+      <p v-else-if="searched" class="mt-4 text-sm opacity-70">Aucun titre ne porte exactement ce nom.</p>
+    </UCard>
+
+    <p v-if="error" class="text-sm text-[color:var(--cl-error)]">{{ error }}</p>
+
+    <nav class="flex flex-wrap gap-2">
+      <button
+        v-for="f in [{ value: 'ALL' as const, label: 'Tous' }, ...STATUSES]" :key="f.value"
+        class="px-3 py-1 rounded border border-[color:var(--cl-quaternary)]"
+        :class="filter === f.value ? 'bg-[color:var(--cl-quaternary)] text-[color:var(--cl-primary)]' : 'bg-[color:var(--cl-secondary)]'"
+        @click="filter = f.value"
+      >{{ f.label }} ({{ count(f.value) }})</button>
+    </nav>
+
+    <p v-if="loading">Chargement…</p>
+    <p v-else-if="!shown.length" class="opacity-70">Rien ici pour l'instant.</p>
+
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <UCard v-for="e in shown" :key="e.titleId" :class="card">
+        <div class="flex gap-4">
+          <img v-if="e.posterUrl" :src="e.posterUrl" :alt="e.title" class="w-20 h-30 object-cover rounded" />
+          <div v-else class="w-20 h-30 shrink-0 rounded bg-[color:var(--cl-primary)] flex items-center justify-center text-xs opacity-70">Pas d'affiche</div>
+
+          <div class="flex flex-col gap-2 min-w-0 flex-1">
+            <h2 class="font-bold truncate" :title="e.title">{{ e.title }}</h2>
+            <p class="text-sm opacity-70">{{ e.releaseYear ?? '?' }} · {{ e.type === 'MOVIE' ? 'Film' : 'Série' }}</p>
+
+            <select
+              :value="e.status"
+              class="rounded px-2 py-1 bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]"
+              @change="onStatus(e, ($event.target as HTMLSelectElement).value as WatchlistStatus)"
+            >
+              <option v-for="s in STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option>
+            </select>
+
+            <div v-if="e.status === 'WATCHED'" class="flex gap-1" aria-label="Note">
+              <button
+                v-for="n in 5" :key="n" class="text-xl leading-none"
+                :class="(e.rating ?? 0) >= n ? 'text-[color:var(--cl-tertiary)]' : 'opacity-40'"
+                :title="`${n} / 5`" @click="onRate(e, n)"
+              >★</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 flex items-center justify-between text-xs opacity-80">
+          <span>
+            {{ statusLabel(e.status) }} · ajouté le {{ formatDate(e.addedAt) }}
+            <template v-if="e.watchedAt"> · vu le {{ formatDate(e.watchedAt) }}</template>
+          </span>
+          <button class="underline hover:text-[color:var(--cl-error)]" @click="onRemove(e)">Retirer</button>
+        </div>
+      </UCard>
+    </div>
+  </div>
+</template>
