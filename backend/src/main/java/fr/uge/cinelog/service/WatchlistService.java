@@ -23,11 +23,11 @@ public class WatchlistService {
 	private final WatchlistRepository watchlistRepository;
 	private final UserRepository userRepository;
 	private final TitleRepository titleRepository;
-	private final TmdbEnrichmentService tmdb;
+	private final TmdbService tmdb;
 	private final boolean enrichOnRead;
 
 	public WatchlistService(WatchlistRepository watchlistRepository, UserRepository userRepository,
-			TitleRepository titleRepository, TmdbEnrichmentService tmdb, TmdbProperties tmdbProperties) {
+			TitleRepository titleRepository, TmdbService tmdb, TmdbProperties tmdbProperties) {
 		this.watchlistRepository = watchlistRepository;
 		this.userRepository = userRepository;
 		this.titleRepository = titleRepository;
