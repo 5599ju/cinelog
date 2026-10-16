@@ -11,7 +11,7 @@ import fr.uge.cinelog.model.WatchlistId;
 
 public interface WatchlistRepository extends JpaRepository<Watchlist, WatchlistId> {
 	// Renvoie toute la watchlist d'un utilisateur, affiche d'abord les derniers ajouts
-	// Charge les titres dans la même requête (sinon une requête par titre)
+	// @EntityGraph(attributePaths = "title") : charge les titres dans la même requête (sinon une requête par titre), chargement LAZY
 	@EntityGraph(attributePaths = "title")
 	List<Watchlist> findByUser_IdOrderByAddedAtDesc(Long userId);
 

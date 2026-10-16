@@ -2,8 +2,6 @@ package fr.uge.cinelog.service;
 
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +18,7 @@ import fr.uge.cinelog.tmdb.TmdbResponses.Result;
 
 // Complète la base avec les données absentes des fichiers IMDb
 @Service
-public class TmdbEnrichmentService {
-	private static final Logger LOGGER = LoggerFactory.getLogger(TmdbEnrichmentService.class);
+public class TmdbService {
 	private static final String FALLBACK_LANGUAGE = "en-US";
 	private static final int SYNOPSIS_MAX = 4000;
 	private static final int COUNTRY_MAX = 100;
@@ -30,7 +27,7 @@ public class TmdbEnrichmentService {
 	private final TmdbProperties properties;
 	private final TitleRepository titleRepository;
 
-	public TmdbEnrichmentService(TmdbClient client, TmdbProperties properties, TitleRepository titleRepository) {
+	public TmdbService(TmdbClient client, TmdbProperties properties, TitleRepository titleRepository) {
 		this.client = client;
 		this.properties = properties;
 		this.titleRepository = titleRepository;
@@ -47,8 +44,8 @@ public class TmdbEnrichmentService {
 		}
 		try {
 			enrich(title);
-		} catch (RestClientException e) {
-			LOGGER.warn("TMDb indisponible pour {} : {}", title.getImdbId(), e.getMessage());
+		} catch (RestClientException _) {
+			IO.println("TMDb indisponible");
 		}
 	}
 
@@ -88,8 +85,8 @@ public class TmdbEnrichmentService {
 			if (people != null && !people.isEmpty()) {
 				client.imageUrl(people.getFirst().profilePath()).ifPresent(person::setPhotoUrl);
 			}
-		} catch (RestClientException e) {
-			LOGGER.warn("TMDb indisponible pour {} : {}", person.getImdbId(), e.getMessage());
+		} catch (RestClientException _) {
+			IO.println("TMDb indisponible");
 		}
 	}
 
@@ -101,7 +98,6 @@ public class TmdbEnrichmentService {
 		}
 		List<Title> titles = titleRepository.findByTmdbFetchedAtIsNullOrderByImdbVotesDesc(Limit.of(count));
 		titles.forEach(this::enrichIfNeeded);
-		LOGGER.info("TMDb : {} titres traités", titles.size());
 		return titles.size();
 	}
 

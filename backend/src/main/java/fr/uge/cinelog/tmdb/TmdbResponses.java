@@ -10,6 +10,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public final class TmdbResponses {
 	private TmdbResponses() {}
 
+	// JsonIgnoreProperties: les propriétés qui ne correspondent pas aux champs du record sont ignorées
+	// -> pour réduire les champs inutiles et éviter les erreurs de désérialisation
+	// @JsonProperty: faire correspondre les noms des champs JSON avec Java (camelCase)
+
 	// GET /3/find/{imdb_id}?external_source=imdb_id
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record FindResult(

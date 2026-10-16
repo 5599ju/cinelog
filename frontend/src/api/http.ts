@@ -1,6 +1,6 @@
 async function errorFrom(res: Response, url: string): Promise<Error> {
   const body = await res.json().catch(() => null)                     // pas du JSON (ex : 500 brut) → null
-  return new Error(body?.message ?? body?.detail ?? `HTTP ${res.status} sur ${url}`)  // message du back (detail pour un ProblemDetail), sinon message générique
+  return new Error(body?.message ?? `HTTP ${res.status} sur ${url}`)  // message du back ({"message": ...}), sinon message générique
 }
 
 // GET

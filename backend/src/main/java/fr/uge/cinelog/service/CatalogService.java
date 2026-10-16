@@ -14,16 +14,17 @@ import fr.uge.cinelog.dto.PersonDto;
 import fr.uge.cinelog.dto.TitleDto;
 import fr.uge.cinelog.dto.TitleSummaryDto;
 
+// Transactional(readOnly = true): transaction en lecture seule pour éviter le dirty checking
 @Service
 @Transactional(readOnly = true)
 public class CatalogService {
 	private final TitleRepository titleRepository;
 	private final PersonRepository personRepository;
-	private final TmdbEnrichmentService tmdb;
+	private final TmdbService tmdb;
 	private final boolean enrichOnRead;
 
 	public CatalogService(TitleRepository titleRepository, PersonRepository personRepository,
-			TmdbEnrichmentService tmdb, TmdbProperties tmdbProperties) {
+			TmdbService tmdb, TmdbProperties tmdbProperties) {
 		this.titleRepository = titleRepository;
 		this.personRepository = personRepository;
 		this.tmdb = tmdb;

@@ -7,19 +7,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import fr.uge.cinelog.service.TmdbEnrichmentService;
+import fr.uge.cinelog.service.TmdbService;
 
 @RestController
 @RequestMapping("/api/tmdb")
 public class TmdbController {
 	private static final int MAX_BATCH = 500;
 
-	private final TmdbEnrichmentService tmdb;
+	private final TmdbService tmdb;
 
 	// Réponse JSON de /enrich : nombre de titres traités, ou message d'erreur.
 	public record EnrichResponse(Integer processed, String error) {}
 
-	public TmdbController(TmdbEnrichmentService tmdb) {
+	public TmdbController(TmdbService tmdb) {
 		this.tmdb = tmdb;
 	}
 
