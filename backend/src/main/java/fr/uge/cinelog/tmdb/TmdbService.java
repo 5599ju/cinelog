@@ -1,0 +1,113 @@
+package fr.uge.cinelog.tmdb;
+
+import java.util.List;
+
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
+
+import fr.uge.cinelog.person.model.Person;
+import fr.uge.cinelog.title.TitleRepository;
+import fr.uge.cinelog.title.model.Title;
+import fr.uge.cinelog.title.model.TitleType;
+import fr.uge.cinelog.tmdb.TmdbResponses.Details;
+import fr.uge.cinelog.tmdb.TmdbResponses.Result;
+
+// Complète la base avec les données absentes des fichiers IMDb
+@Service
+public class TmdbService {
+	private static final String FALLBACK_LANGUAGE = "en-US";
+	private static final int SYNOPSIS_MAX = 4000;
+	private static final int COUNTRY_MAX = 100;
+
+	private final TmdbClient client;
+	private final TmdbProperties properties;
+	private final TitleRepository titleRepository;
+
+	public TmdbService(TmdbClient client, TmdbProperties properties, TitleRepository titleRepository) {
+		this.client = client;
+		this.properties = properties;
+		this.titleRepository = titleRepository;
+	}
+
+	public boolean isEnabled() {
+		return properties.isConfigured();
+	}
+
+	// Interroge TMDb si ce titre ne l'a jamais été
+	public void enrichIfNeeded(Title title) {
+		if (!isEnabled() || title.getTmdbFetchedAt() != null) {
+			return;
+		}
+		try {
+			enrich(title);
+		} catch (RestClientException _) {
+			IO.println("TMDb indisponible");
+		}
+	}
+
+	private void enrich(Title title) {
+		var found = client.findByImdbId(title.getImdbId());
+		var results = title.getType() == TitleType.MOVIE ? found.movieResults() : found.tvResults();
+		if (results == null || results.isEmpty()) {
+			title.applyTmdb(null, null, null);
+			return;
+		}
+		var result = results.getFirst();
+		var details = details(title.getType(), result, properties.language());
+		var overview = details.overview();
+		if (overview == null || overview.isBlank()) {
+			overview = details(title.getType(), result, FALLBACK_LANGUAGE).overview();
+		}
+		title.applyTmdb(
+				truncate(blankToNull(overview), SYNOPSIS_MAX),
+				client.imageUrl(details.posterPath()).orElse(null),
+				truncate(countries(details.originCountry()), COUNTRY_MAX));
+	}
+
+	private Details details(TitleType type, Result result, String language) {
+		return type == TitleType.MOVIE
+				? client.movieDetails(result.id(), language)
+				: client.tvDetails(result.id(), language);
+	}
+
+	
+
+	public void enrichIfNeeded(Person person) {
+		if (!isEnabled() || person.getPhotoUrl() != null) {
+			return;
+		}
+		try {
+			var people = client.findByImdbId(person.getImdbId()).personResults();
+			if (people != null && !people.isEmpty()) {
+				client.imageUrl(people.getFirst().profilePath()).ifPresent(person::setPhotoUrl);
+			}
+		} catch (RestClientException _) {
+			IO.println("TMDb indisponible");
+		}
+	}
+
+	// Complète les titres jamais interrogés, les plus votés d'abord, et renvoie le nombre traité.
+	@Transactional
+	public int enrichBatch(int count) {
+		if (!isEnabled()) {
+			return 0;
+		}
+		List<Title> titles = titleRepository.findByTmdbFetchedAtIsNullOrderByImdbVotesDesc(Limit.of(count));
+		titles.forEach(this::enrichIfNeeded);
+		return titles.size();
+	}
+
+	private static String countries(List<String> codes) {
+		return codes == null || codes.isEmpty() ? null : String.join(", ", codes);
+	}
+
+	private static String blankToNull(String s) {
+		return s == null || s.isBlank() ? null : s;
+	}
+
+	private static String truncate(String s, int max) {
+		return s == null || s.length() <= max ? s : s.substring(0, max);
+	}
+}
