@@ -16,3 +16,10 @@ interface PseudoRequest {
 export function login(pseudo: string): Promise<User> {
   return postJson<PseudoRequest, User>('/api/user/login', { pseudo })
 }
+
+
+export function register(pseudo: string): Promise<User> {
+  return postJson<PseudoRequest, User>('/api/user/register', { pseudo })
+}
+
+
