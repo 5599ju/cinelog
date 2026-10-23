@@ -2,11 +2,12 @@ package fr.uge.cinelog.watchlist;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import fr.uge.cinelog.title.TitleRepository;
 import fr.uge.cinelog.tmdb.TmdbProperties;
@@ -15,75 +16,100 @@ import fr.uge.cinelog.user.UserRepository;
 import fr.uge.cinelog.watchlist.model.Watchlist;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 
-// Opérations sur la watchlist d'un utilisateur
 @Service
 @Transactional
 public class WatchlistService {
-	private final WatchlistRepository watchlistRepository;
-	private final UserRepository userRepository;
-	private final TitleRepository titleRepository;
-	private final TmdbService tmdb;
-	private final boolean enrichOnRead;
 
-	public WatchlistService(WatchlistRepository watchlistRepository, UserRepository userRepository,
-			TitleRepository titleRepository, TmdbService tmdb, TmdbProperties tmdbProperties) {
-		this.watchlistRepository = watchlistRepository;
-		this.userRepository = userRepository;
-		this.titleRepository = titleRepository;
-		this.tmdb = tmdb;
-		this.enrichOnRead = tmdbProperties.enrichOnRead();
-	}
+    private final WatchlistRepository watchlistRepository;
+    private final UserRepository userRepository;
+    private final TitleRepository titleRepository;
+    private final TmdbService tmdb;
+    private final boolean enrichOnRead;
 
-	@Transactional(readOnly = true)
-	public List<WatchlistDto> list(long userId) {
-		if (!userRepository.existsById(userId)) {
-			throw new NoSuchElementException("utilisateur inconnu : " + userId);
-		}
-		return watchlistRepository.findByUser_IdOrderByAddedAtDesc(userId).stream()
-				.map(WatchlistDto::from)
-				.toList();
-	}
+    public WatchlistService(WatchlistRepository watchlistRepository, UserRepository userRepository,
+            TitleRepository titleRepository, TmdbService tmdb, TmdbProperties tmdbProperties) {
+        this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
+        this.userRepository = Objects.requireNonNull(userRepository);
+        this.titleRepository = Objects.requireNonNull(titleRepository);
+        this.tmdb = Objects.requireNonNull(tmdb);
+        this.enrichOnRead = tmdbProperties.enrichOnRead();
+    }
 
-	public WatchlistDto add(long userId, long titleId, WatchlistStatus status) {
-		Objects.requireNonNull(status);
-		var user = userRepository.findById(userId)
-				.orElseThrow(() -> new NoSuchElementException("utilisateur inconnu : " + userId));
-		var title = titleRepository.findById(titleId)
-				.orElseThrow(() -> new NoSuchElementException("titre inconnu : " + titleId));
-		if (watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId).isPresent()) {
-			throw new IllegalStateException("titre déjà dans la watchlist : " + titleId);
-		}
-		// Affiche, synopsis et pays depuis TMDb si jamais demandés (rien si déjà fait ou sans jeton)
-		if (enrichOnRead) {
-			tmdb.enrichIfNeeded(title);
-		}
-		return WatchlistDto.from(watchlistRepository.save(new Watchlist(user, title, status)));
-	}
+    @Transactional(readOnly = true)
+    public List<WatchlistDto> list(long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur inconnu : " + userId);
+        }
+        return watchlistRepository.findByUser_IdOrderByAddedAtDesc(userId).stream()
+                .map(WatchlistDto::from)
+                .toList();
+    }
 
-	public WatchlistDto changeStatus(long userId, long titleId, WatchlistStatus status) {
-		var entry = entry(userId, titleId);
-		entry.changeStatus(status);
-		return WatchlistDto.from(entry);
-	}
+    public WatchlistDto add(long userId, long titleId, WatchlistStatus status) {
+        checkStatus(status);
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur inconnu : " + userId));
+        var title = titleRepository.findById(titleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Titre inconnu : " + titleId));
+        if (watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Titre déjà dans la watchlist : " + titleId);
+        }
+        if (enrichOnRead) {
+            tmdb.enrichIfNeeded(title);
+        }
+        return WatchlistDto.from(watchlistRepository.save(new Watchlist(user, title, status)));
+    }
 
-	public WatchlistDto changeWatchedDate(long userId, long titleId, LocalDate date) {
-		var entry = entry(userId, titleId);
-		entry.changeWatchedDate(date);
-		return WatchlistDto.from(entry);
-	}
+    public WatchlistDto changeStatus(long userId, long titleId, WatchlistStatus status) {
+        checkStatus(status);
+        var entry = entry(userId, titleId);
+        entry.changeStatus(status);
+        return WatchlistDto.from(entry);
+    }
 
-	public WatchlistDto rate(long userId, long titleId, int stars) {
-		var entry = entry(userId, titleId);
-		entry.rate(stars);
-		return WatchlistDto.from(entry);
-	}
+    public WatchlistDto changeWatchedDate(long userId, long titleId, LocalDate date) {
+        checkDate(date);
+        var entry = entry(userId, titleId);
+        try {
+            entry.changeWatchedDate(date);
+        } catch (IllegalArgumentException _) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date de visionnage dans le futur : " + date);
+        } catch (IllegalStateException _) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Titre pas encore vu : " + titleId);
+        }
+        return WatchlistDto.from(entry);
+    }
 
-	public void remove(long userId, long titleId) {
-		watchlistRepository.delete(entry(userId, titleId));
-	}
+    public WatchlistDto rate(long userId, long titleId, int stars) {
+        var entry = entry(userId, titleId);
+        try {
+            entry.rate(stars);
+        } catch (IllegalArgumentException _) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Note invalide : 1 à 5 étoiles");
+        } catch (IllegalStateException _) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Titre pas encore vu : " + titleId);
+        }
+        return WatchlistDto.from(entry);
+    }
 
-	private Watchlist entry(long userId, long titleId) {
-		return watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId)
-				.orElseThrow(() -> new NoSuchElementException("titre absent de la watchlist : " + titleId));
-	}
+    public void remove(long userId, long titleId) {
+        watchlistRepository.delete(entry(userId, titleId));
+    }
+
+    private Watchlist entry(long userId, long titleId) {
+        return watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Titre absent de la watchlist : " + titleId));
+    }
+
+    private static void checkStatus(WatchlistStatus status) {
+        if (status == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut obligatoire");
+        }
+    }
+
+    private static void checkDate(LocalDate date) {
+        if (date == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date obligatoire");
+        }
+    }
 }

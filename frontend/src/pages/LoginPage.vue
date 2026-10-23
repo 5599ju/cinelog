@@ -6,16 +6,17 @@ import { setPseudo } from '../composables/session'
 
 const router = useRouter()                 
 const pseudo = ref('')                     
-const hasError = ref(false) 
+const errorMsg = ref('')
 
 async function onSubmit() {
-  hasError.value = false 
+  errorMsg.value = '' 
   try {
-    await login(pseudo.value)   
+    await login(pseudo.value) 
     setPseudo(pseudo.value)          
     await router.push('/home')           
-  } catch (e) {
-    hasError.value = true   } 
+  } catch (e: any) {
+  errorMsg.value = e.message
+    }
 }
 </script>
 
@@ -38,7 +39,7 @@ async function onSubmit() {
           class="justify-center bg-[color:var(--cl-tertiary)] hover:bg-[color:var(--cl-tertiary-hover)] active:bg-[color:var(--cl-tertiary-active)] focus-visible:outline-[color:var(--cl-quaternary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]"
         >Entrer en salle</UButton>
 
-        <p v-if="hasError" class="text-sm text-center text-[color:var(--cl-error)]">Login n'existe pas !</p>
+        <p v-if="errorMsg" class="text-sm text-center text-[color:var(--cl-error)]">{{ errorMsg }}</p>
       </form>
     </UCard>
   </div>
