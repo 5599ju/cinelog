@@ -1,16 +1,16 @@
 package fr.uge.cinelog.user;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class UserTest {
 
 	@Test
-	void newUserKeepsPseudo() {
+	void newUserIsInitialized() {
 		var user = new User("julie");
 		assertEquals("julie", user.getPseudo());
 		assertNotNull(user.getCreatedAt());
@@ -20,5 +20,15 @@ class UserTest {
 	@Test
 	void nullPseudoIsRejected() {
 		assertThrows(NullPointerException.class, () -> new User(null));
+	}
+
+	@Test
+	void createdAtIsNowInUtc() {
+		var before = LocalDateTime.now(ZoneOffset.UTC);
+		var user = new User("alice");
+		var after = LocalDateTime.now(ZoneOffset.UTC);
+
+		assertFalse(user.getCreatedAt().isBefore(before));
+		assertFalse(user.getCreatedAt().isAfter(after));
 	}
 }
