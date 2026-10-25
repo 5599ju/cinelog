@@ -25,6 +25,7 @@
         <frontend.dir>${project.basedir}/../frontend</frontend.dir>
         <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
         <node.version>v24.19.0</node.version>
+        <llm.version>5.1.0</llm.version>
     </properties>
 
     <dependencyManagement>
@@ -81,6 +82,13 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-test</artifactId>
             <scope>test</scope>
+        </dependency>
+
+
+        <dependency>
+            <groupId>net.ladenthin</groupId>
+            <artifactId>llama</artifactId>
+            <version>${llm.version}</version>
         </dependency>
 
     </dependencies>

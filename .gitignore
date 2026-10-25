@@ -166,3 +166,7 @@ data/
 
 
 secrets.properties
+
+# ================= MODELS =================
+
+backend/models
