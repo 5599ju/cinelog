@@ -63,6 +63,7 @@ Elle est remplie en deux temps :
 2. **API TMDb** : l'application complète ce que IMDb et le CSV ne fournissent pas, en anglais (`tmdb.language=en-US`) :
    * **titres restants** (les séries et les films absents du CSV, environ 46 000) : `POST /api/tmdb/enrich` lance une tâche de fond qui les complète tous dans la base, un à un, les plus votés d'abord. Elle n'envoie jamais d'appels simultanés et fait une pause si TMDb renvoie une erreur 429 (limite d'environ 50 requêtes/s par IP).
    * **photos des personnes** : récupérées la première fois qu'une personne est consultée (`tmdb.enrich-on-read=true`).
+3. **Embeddings** : `POST /api/embeddings/compute` lance une tâche de fond qui calcule, avec le modèle EmbeddingGemma (`backend/models/`), le vecteur de chaque titre qui a un synopsis et n'en a pas encore (table `title_embedding`). Le texte vectorisé est le titre, les genres et le synopsis. `?max=N` limite le calcul aux N titres les plus votés. Une relance reprend où la tâche s'était arrêtée et prend les séries complétées entre-temps par TMDb. Les vecteurs servent à la recherche par le sens (`GET /api/embeddings/search?q=...`).
 
 
 Remarque: Les identifiants sont la partie numérique des identifiants IMDb. Par exemple, `tt0133093` (The Matrix) devient `133093`, et `nm0634240` (Christopher Nolan) devient `634240`.
@@ -127,6 +128,9 @@ curl "http://localhost:8080/api/persons?name=christopher%20nolan"
 curl http://localhost:8080/api/persons/634240/titles          # titres d'une personne
 curl -X POST http://localhost:8080/api/tmdb/enrich            # lance la complétion TMDb de tous les titres restants
 curl http://localhost:8080/api/tmdb/enrich                    # avancement : {"running":true,"remaining":45982,...}
+curl -X POST "http://localhost:8080/api/embeddings/compute?max=100"  # vecteurs des 100 titres les plus votés (sans max : tous)
+curl http://localhost:8080/api/embeddings/compute             # avancement : {"running":false,"computed":100,"remaining":150010}
+curl -G http://localhost:8080/api/embeddings/search --data-urlencode "q=a hacker discovers reality is a simulation"  # recherche par le sens, 10 titres
 ```
 
 - **SQL** : quand l'application est arrêtée, on peut utiliser le Shell H2 :

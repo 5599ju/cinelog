@@ -1,0 +1,59 @@
+package fr.uge.cinelog.embedding;
+
+import java.nio.file.Files;
+import java.util.Objects;
+import java.util.concurrent.Semaphore;
+
+import org.springframework.stereotype.Component;
+
+import net.ladenthin.llama.LlamaModel;
+import net.ladenthin.llama.args.PoolingType;
+import net.ladenthin.llama.parameters.ModelParameters;
+
+// EmbeddingGemma chargé par llama.cpp, à part de Qwen : un modèle en mode embedding ne génère pas de texte.
+@Component
+public final class LlamaCppEmbeddingEngine implements EmbeddingEngine, AutoCloseable {
+	// Contexte d'EmbeddingGemma : un synopsis (4000 caractères au plus) tient largement dedans.
+	private static final int CONTEXT_PER_SLOT = 2048;
+
+	private final LlamaModel model;
+	private final Semaphore slots;
+
+	public LlamaCppEmbeddingEngine(EmbeddingProperties properties) {
+		Objects.requireNonNull(properties);
+		if (!Files.isRegularFile(properties.modelPath())) {
+			throw new IllegalStateException("Modele introuvable : " + properties.modelPath().toAbsolutePath());
+		}
+		var params = new ModelParameters();
+		params.setModel(properties.modelPath().toString());
+		params.enableEmbedding();
+		// Moyenne des vecteurs de chaque token : la méthode prévue par EmbeddingGemma.
+		params.setPoolingType(PoolingType.MEAN);
+		// Le contexte est partagé entre les slots : chacun garde CONTEXT_PER_SLOT tokens.
+		params.setParallel(properties.maxParallel());
+		params.setCtxSize(CONTEXT_PER_SLOT * properties.maxParallel());
+		this.model = new LlamaModel(params);
+		this.slots = new Semaphore(properties.maxParallel(), true);
+	}
+
+	@Override
+	public float[] embed(String text) {
+		Objects.requireNonNull(text);
+		try {
+			slots.acquire();
+			try {
+				return model.embed(text);
+			} finally {
+				slots.release();
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Calcul d'embedding interrompu", e);
+		}
+	}
+
+	@Override
+	public void close() {
+		model.close();
+	}
+}

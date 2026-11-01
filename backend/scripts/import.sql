@@ -88,7 +88,9 @@ CREATE TABLE IF NOT EXISTS title_person (
 -- Vecteur de similarité sémantique d'un titre, calculé par l'application.
 CREATE TABLE IF NOT EXISTS title_embedding (
     title_id  BIGINT PRIMARY KEY,
-    embedding BLOB NOT NULL,
+    -- float32 little-endian : 4 octets par composante, 768 composantes au plus.
+    -- VARBINARY et non BLOB : H2 range un BLOB à part, plus lent à relire.
+    embedding VARBINARY(3072) NOT NULL,
     FOREIGN KEY (title_id) REFERENCES title(id)
 );
 
