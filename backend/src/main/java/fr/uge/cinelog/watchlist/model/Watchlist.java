@@ -23,82 +23,107 @@ import fr.uge.cinelog.user.User;
 @Entity
 @Table(name = "watchlist")
 public class Watchlist {
-	private static final int RATING_MIN = 1;
-	private static final int RATING_MAX = 5;
+    private static final int RATING_MIN = 1;
+    private static final int RATING_MAX = 5;
 
-	@EmbeddedId
-	private WatchlistId id;
-	@MapsId("userId")
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "user_id")
+    @EmbeddedId //la PK de cette entité est un objet composé de plusieurs champs voir watchlistId
+    private WatchlistId id;
+    @MapsId("userId")//user c’est userId de lq table
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id") //fk1
 	private User user;
-	@MapsId("titleId")
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "title_id")
-	private Title title;
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 20)
-	private WatchlistStatus status;
-	// Note de l'utilisateur (NULL tant qu'il n'a pas noté).
-	private Integer rating;
-	// NOT NULL en base : renseigné à la création, Hibernate envoyant la colonne
-	// même quand elle a un DEFAULT.
-	@Column(nullable = false)
+    @MapsId("titleId")
+    @ManyToOne(fetch = FetchType.LAZY)//Seulement au moment où tu t’en sers
+    @JoinColumn(name = "title_id")//fk2
+    private Title title;
+
+	@Enumerated(EnumType.STRING)//pour convertir enum en string
+    @Column(nullable = false, length = 20)
+    private WatchlistStatus status;
+
+    // Note de l'utilisateur (NULL tant qu'il n'a pas noté).
+    private Integer rating;
+
+    // NOT NULL en base : renseigné à la création, Hibernate envoyant la colonne
+    // même quand elle a un DEFAULT.
+    @Column(nullable = false)
 	private LocalDateTime addedAt;
+
 	private LocalDateTime watchedAt;
-	private LocalDateTime ratedAt;
+    private LocalDateTime ratedAt;
 
-	Watchlist() {}
+    Watchlist() {
+    }
 
-	public Watchlist(User user, Title title, WatchlistStatus status) {
-		this.user = Objects.requireNonNull(user);
-		this.title = Objects.requireNonNull(title);
-		this.id = new WatchlistId(user.getId(), title.getId());
-		this.addedAt = LocalDateTime.now();
-		applyStatus(status);
-	}
+    public Watchlist(User user, Title title, WatchlistStatus status) {
+        this.user = Objects.requireNonNull(user);
+        this.title = Objects.requireNonNull(title);
+        this.id = new WatchlistId(user.getId(), title.getId());
+        this.addedAt = LocalDateTime.now();
+        applyStatus(status);
+    }
 
-	public void changeStatus(WatchlistStatus newStatus) {
-		applyStatus(newStatus);
-	}
+    public void changeStatus(WatchlistStatus newStatus) {
+        applyStatus(newStatus);
+    }
 
-	// Privée : appelée par le constructeur sans risque de "this escape" (javac -Xlint).
-	private void applyStatus(WatchlistStatus newStatus) {
-		this.status = Objects.requireNonNull(newStatus);
-		if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
-			watchedAt = LocalDateTime.now();
-		}
-	}
+    // Privée : appelée par le constructeur sans risque de "this escape" (javac -Xlint).
+    private void applyStatus(WatchlistStatus newStatus) {
+        this.status = Objects.requireNonNull(newStatus);
+        if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
+            watchedAt = LocalDateTime.now();
+        }
+    }
 
-	// Date de visionnage choisie par l'utilisateur (vu avant aujourd'hui), seulement pour une œuvre vue
-	public void changeWatchedDate(LocalDate date) {
-		Objects.requireNonNull(date);
-		if (date.isAfter(LocalDate.now())) {
-			throw new IllegalArgumentException("date de visionnage dans le futur : " + date);
-		}
-		if (status != WatchlistStatus.WATCHED) {
-			throw new IllegalStateException("seule une œuvre vue a une date de visionnage");
-		}
-		watchedAt = date.atStartOfDay();
-	}
+    // Date de visionnage choisie par l'utilisateur (vu avant aujourd'hui), seulement pour une œuvre vue
+    public void changeWatchedDate(LocalDate date) {
+        Objects.requireNonNull(date);
+        if (date.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("date de visionnage dans le futur : " + date);
+        }
+        if (status != WatchlistStatus.WATCHED) {
+            throw new IllegalStateException("seule une œuvre vue a une date de visionnage");
+        }
+        watchedAt = date.atStartOfDay();
+    }
 
-	// Note de 1 à 5 étoiles, seulement pour une œuvre vue
-	public void rate(int stars) {
-		if (stars < RATING_MIN || stars > RATING_MAX) {
-			throw new IllegalArgumentException("note entre " + RATING_MIN + " et " + RATING_MAX + " : " + stars);
-		}
-		if (status != WatchlistStatus.WATCHED) {
-			throw new IllegalStateException("on ne peut noter qu'une œuvre vue");
-		}
-		rating = stars;
-		ratedAt = LocalDateTime.now();
-	}
+    // Note de 1 à 5 étoiles, seulement pour une œuvre vue
+    public void rate(int stars) {
+        if (stars < RATING_MIN || stars > RATING_MAX) {
+            throw new IllegalArgumentException("note entre " + RATING_MIN + " et " + RATING_MAX + " : " + stars);
+        }
+        if (status != WatchlistStatus.WATCHED) {
+            throw new IllegalStateException("on ne peut noter qu'une œuvre vue");
+        }
+        rating = stars;
+        ratedAt = LocalDateTime.now();
+    }
 
-	public User getUser() { return user; }
-	public Title getTitle() { return title; }
-	public WatchlistStatus getStatus() { return status; }
-	public Integer getRating() { return rating; }
-	public LocalDateTime getAddedAt() { return addedAt; }
-	public LocalDateTime getWatchedAt() { return watchedAt; }
-	public LocalDateTime getRatedAt() { return ratedAt; }
+    public User getUser() {
+        return user;
+    }
+
+    public Title getTitle() {
+        return title;
+    }
+
+    public WatchlistStatus getStatus() {
+        return status;
+    }
+
+    public Integer getRating() {
+        return rating;
+    }
+
+    public LocalDateTime getAddedAt() {
+        return addedAt;
+    }
+
+    public LocalDateTime getWatchedAt() {
+        return watchedAt;
+    }
+
+    public LocalDateTime getRatedAt() {
+        return ratedAt;
+    }
 }

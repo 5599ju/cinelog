@@ -15,12 +15,13 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = Similar.class, name = "SIMILAR"),
         @JsonSubTypes.Type(value = Recommend.class, name = "RECOMMEND"),
         @JsonSubTypes.Type(value = ListWatchlist.class, name = "LIST"),
+        @JsonSubTypes.Type(value = Help.class, name = "HELP"),
         @JsonSubTypes.Type(value = Unknown.class, name = "UNKNOWN")
 
 
 
 })
-public sealed interface AssistantAction permits Add,Remove,ChangeStatus,Rate,Info,Search,Similar,Recommend,ListWatchlist,Unknown {
+public sealed interface AssistantAction permits Add,Remove,ChangeStatus,Rate,Info,Search,Similar,Recommend,ListWatchlist,Help,Unknown {
 
 
 
