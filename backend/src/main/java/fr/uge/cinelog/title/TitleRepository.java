@@ -14,9 +14,12 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
 	// Titres contenant le texte, sans tenir compte de la casse, les plus connus d'abord
 	List<Title> findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(String text, Limit limit);
 
-	// Titres auxquels une personne a participé (acteur ou réalisateur).
+	// Titres auxquels une personne a participé
 	List<Title> findDistinctByCredits_Person_Id(Long personId);
 
 	// Titres jamais complétés par TMDb, les plus connus d'abord.
 	List<Title> findByTmdbFetchedAtIsNullOrderByImdbVotesDesc(Limit limit);
+
+	// pour connaître le nombre de titres restants qui n'ont pas encore été complétés
+	long countByTmdbFetchedAtIsNull();
 }

@@ -1,5 +1,8 @@
--- import-imdb.sql
--- Import du catalogue IMDb dans la base H2 de CineLog.
+-- Création et remplissage de la base H2 de CineLog :
+--   * fichiers IMDb : titres, notes, genres, acteurs et réalisateurs
+--   * dump CSV TMDb des films : synopsis, affiche et pays (en anglais)
+-- Le fichier CSV contient que les données TMDb pour les films, donc les séries
+-- sont complétés ensuite par l'application via POST /api/tmdb/enrich
 --
 -- Identifiants : la clé primaire est la partie numérique de l'identifiant
 -- IMDb (tt0133093 -> 133093) et l'identifiant d'origine est conservé dans
@@ -15,7 +18,13 @@
 SET @OPT = 'charset=UTF-8 fieldSeparator=' || CHAR(9) || ' fieldDelimiter= escape=';
 SET @DIR = '../data/';
 
--- Nombre minimal de votes IMDb pour garder un film ou une série.
+-- Dump TMDb des films (CSV standard, contrairement aux TSV d'IMDb)
+SET @TMDB_CSV = @DIR || 'TMDB_all_movies.csv';
+
+-- Même préfixe que tmdb.image-base-url (application.properties)
+SET @IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
+
+-- Nombre minimal de votes IMDb pour garder un film ou une série
 -- filtre pour éviter d'importer des titres peu connus, et pour que la note IMDb soit significative
 SET @MIN_VOTES = 100;
 
@@ -34,10 +43,10 @@ CREATE TABLE IF NOT EXISTS title (
     imdb_rating     DOUBLE PRECISION,            -- sur 10
     imdb_votes      BIGINT,
     episode_count   INTEGER,                     -- NULL pour un film
-    -- Absents des fichiers IMDb : NULL à l'import, remplis depuis TMDb.
+    -- Absents des fichiers IMDb : CSV TMDb pour les films, API TMDb sinon
     synopsis        VARCHAR(4000),
     poster_url      VARCHAR(500),
-    country         VARCHAR(100),
+    country         VARCHAR(500),                -- noms en anglais, séparés par ", "
     tmdb_fetched_at TIMESTAMP                    -- NULL = TMDb jamais interrogé
 );
 
@@ -155,6 +164,7 @@ DROP TABLE IF EXISTS stg_ratings;
 DROP TABLE IF EXISTS stg_basics;
 DROP TABLE IF EXISTS stg_title_genre;
 DROP TABLE IF EXISTS stg_episode_counts;
+DROP TABLE IF EXISTS stg_tmdb;
 DROP TABLE IF EXISTS stg_principals;
 DROP TABLE IF EXISTS stg_people;
 DROP TABLE IF EXISTS stg_names;
@@ -209,12 +219,45 @@ GROUP BY e.parentTconst;
 ALTER TABLE stg_episode_counts ALTER COLUMN tconst SET NOT NULL;
 ALTER TABLE stg_episode_counts ADD PRIMARY KEY (tconst);
 
+
+-- =====================================================================
+-- 6. SYNOPSIS, AFFICHES ET PAYS DES FILMS (CSV TMDb)
+-- =====================================================================
+-- Absents des fichiers IMDb. Le CSV ne contient que des films : les séries
+-- sont complétées ensuite par l'application (POST /api/tmdb/enrich).
+-- Format CSV standard (virgule, guillemets), d'où les options par défaut.
+-- On ne garde que les titres retenus qui ont un synopsis ; si un imdb_id
+-- apparaît plusieurs fois, la ligne la plus votée sur TMDb.
+
+CREATE TABLE stg_tmdb AS
+SELECT imdb_id, overview, poster_path, countries
+FROM (SELECT c.imdb_id,
+             c.overview,
+             NULLIF(c.poster_path, '')          AS poster_path,
+             NULLIF(c.production_countries, '') AS countries,
+             ROW_NUMBER() OVER (PARTITION BY c.imdb_id
+                                ORDER BY CAST(c.vote_count AS DOUBLE PRECISION) DESC) AS rang
+      FROM CSVREAD(@TMDB_CSV, NULL, 'charset=UTF-8') c
+      WHERE c.overview <> ''
+        AND EXISTS (SELECT 1 FROM stg_basics b WHERE b.tconst = c.imdb_id)) ranked
+WHERE rang = 1;
+
+ALTER TABLE stg_tmdb ALTER COLUMN imdb_id SET NOT NULL;
+ALTER TABLE stg_tmdb ADD PRIMARY KEY (imdb_id);
+
+
+-- =====================================================================
+-- 7. TITRES
+-- =====================================================================
 -- LEFT JOIN sur les notes : un titre sans note est importé avec
 -- imdb_rating et imdb_votes NULL (possible seulement quand @MIN_VOTES = 0).
 -- LEFT JOIN sur les épisodes : episode_count reste NULL pour un film.
--- Les colonnes TMDb ne sont pas listées : elles restent NULL.
+-- LEFT JOIN sur le CSV TMDb : tmdb_fetched_at est renseigné pour les titres
+-- trouvés, que l'application ne redemandera pas à l'API ; il reste NULL pour
+-- les autres (séries, films absents du CSV).
 INSERT INTO title (id, imdb_id, title, type, release_year, duration,
-                   imdb_rating, imdb_votes, episode_count)
+                   imdb_rating, imdb_votes, episode_count,
+                   synopsis, poster_url, country, tmdb_fetched_at)
 SELECT b.id,
        b.tconst,
        b.primaryTitle,
@@ -223,14 +266,25 @@ SELECT b.id,
        CAST(b.runtimeMinutes AS INTEGER),
        r.rating,
        r.votes,
-       ec.episode_count
+       ec.episode_count,
+       LEFT(t.overview, 4000),
+       @IMAGE_BASE || t.poster_path,                 -- NULL sans affiche
+       LEFT(t.countries, 500),
+       CASE WHEN t.imdb_id IS NOT NULL THEN CURRENT_TIMESTAMP END
 FROM stg_basics b
 LEFT JOIN stg_ratings r ON r.tconst = b.tconst
-LEFT JOIN stg_episode_counts ec ON ec.tconst = b.tconst;
+LEFT JOIN stg_episode_counts ec ON ec.tconst = b.tconst
+LEFT JOIN stg_tmdb t ON t.imdb_id = b.tconst;
+
+-- Titres encore à compléter par l'API TMDb.
+SELECT type, COUNT(*) AS restants
+FROM title
+WHERE tmdb_fetched_at IS NULL
+GROUP BY type;
 
 
 -- =====================================================================
--- 6. GENRES
+-- 8. GENRES
 -- =====================================================================
 -- IMDb range jusqu'à 3 genres dans une seule chaîne, séparés par des virgules
 -- Regex pour les extraire
@@ -276,7 +330,7 @@ JOIN genre g ON g.name = tg.name;
 
 
 -- =====================================================================
--- 7. ACTEURS ET RÉALISATEURS DES TITRES RETENUS
+-- 9. ACTEURS ET RÉALISATEURS DES TITRES RETENUS
 -- =====================================================================
 -- Les liens viennent de title.principals (une ligne par crédit), pas de
 -- knownForTitles qui ne cite que quelques titres par personne.
@@ -329,13 +383,14 @@ JOIN stg_names sn ON sn.nconst = p.nconst;
 
 
 -- =====================================================================
--- 8. NETTOYAGE
+-- 10. NETTOYAGE
 -- =====================================================================
 
 DROP TABLE stg_ratings;
 DROP TABLE stg_basics;
 DROP TABLE stg_title_genre;
 DROP TABLE stg_episode_counts;
+DROP TABLE stg_tmdb;
 DROP TABLE stg_principals;
 DROP TABLE stg_people;
 DROP TABLE stg_names;

@@ -7,32 +7,18 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import fr.uge.cinelog.tmdb.TmdbProperties;
-import fr.uge.cinelog.tmdb.TmdbService;
-
 // Transactional(readOnly = true): transaction en lecture seule pour éviter le dirty checking
 @Service
 @Transactional(readOnly = true)
 public class TitleService {
 	private final TitleRepository titleRepository;
-	private final TmdbService tmdb;
-	private final boolean enrichOnRead;
 
-	public TitleService(TitleRepository titleRepository, TmdbService tmdb, TmdbProperties tmdbProperties) {
+	public TitleService(TitleRepository titleRepository) {
 		this.titleRepository = titleRepository;
-		this.tmdb = tmdb;
-		this.enrichOnRead = tmdbProperties.enrichOnRead();
 	}
 
-	// Pas en lecture seule : complète le titre depuis TMDb à sa première consultation.
-	@Transactional
 	public Optional<TitleDto> findById(long id) {
-		return titleRepository.findById(id).map(t -> {
-			if (enrichOnRead) {
-				tmdb.enrichIfNeeded(t);
-			}
-			return TitleDto.from(t);
-		});
+		return titleRepository.findById(id).map(TitleDto::from);
 	}
 
 	public List<TitleDto> findByTitle(String title) {

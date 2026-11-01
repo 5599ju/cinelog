@@ -10,8 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import fr.uge.cinelog.title.TitleRepository;
-import fr.uge.cinelog.tmdb.TmdbProperties;
-import fr.uge.cinelog.tmdb.TmdbService;
 import fr.uge.cinelog.user.UserRepository;
 import fr.uge.cinelog.watchlist.model.Watchlist;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
@@ -23,16 +21,12 @@ public class WatchlistService {
     private final WatchlistRepository watchlistRepository;
     private final UserRepository userRepository;
     private final TitleRepository titleRepository;
-    private final TmdbService tmdb;
-    private final boolean enrichOnRead;
 
     public WatchlistService(WatchlistRepository watchlistRepository, UserRepository userRepository,
-            TitleRepository titleRepository, TmdbService tmdb, TmdbProperties tmdbProperties) {
+            TitleRepository titleRepository) {
         this.watchlistRepository = Objects.requireNonNull(watchlistRepository);
         this.userRepository = Objects.requireNonNull(userRepository);
         this.titleRepository = Objects.requireNonNull(titleRepository);
-        this.tmdb = Objects.requireNonNull(tmdb);
-        this.enrichOnRead = tmdbProperties.enrichOnRead();
     }
 
     @Transactional(readOnly = true)
@@ -53,9 +47,6 @@ public class WatchlistService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Titre inconnu : " + titleId));
         if (watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Titre déjà dans la watchlist : " + titleId);
-        }
-        if (enrichOnRead) {
-            tmdb.enrichIfNeeded(title);
         }
         return WatchlistDto.from(watchlistRepository.save(new Watchlist(user, title, status)));
     }

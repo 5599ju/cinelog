@@ -2,33 +2,41 @@ package fr.uge.cinelog.tmdb;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 
 @RestController
 @RequestMapping("/api/tmdb")
 public class TmdbController {
-	private static final int MAX_BATCH = 500;
-
 	private final TmdbService tmdb;
+	private final TmdbEnrichJob job;
 
-	// Réponse JSON de /enrich : nombre de titres traités, ou message d'erreur.
-	public record EnrichResponse(Integer processed, String error) {}
+	// Réponse JSON de /enrich : état de la tâche, ou message d'erreur.
+	public record EnrichResponse(Boolean running, Long remaining, String error) {}
 
-	public TmdbController(TmdbService tmdb) {
+	public TmdbController(TmdbService tmdb, TmdbEnrichJob job) {
 		this.tmdb = tmdb;
+		this.job = job;
 	}
 
-	// POST /api/tmdb/enrich?count=100 : complète les titres les plus votés pas encore interrogés.
+	// POST /api/tmdb/enrich : lance en tâche de fond la complétion de tous les titres pas encore interrogés.
 	@PostMapping("/enrich")
-	public ResponseEntity<EnrichResponse> enrich(@RequestParam(defaultValue = "100") int count) {
+	public ResponseEntity<EnrichResponse> enrich() {
 		if (!tmdb.isEnabled()) {
 			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-					.body(new EnrichResponse(null, "tmdb.api-token absent : voir le README (secrets.properties)"));
+					.body(new EnrichResponse(null, null, "tmdb.api-token absent : voir le README (secrets.properties)"));
 		}
-		return ResponseEntity.ok(new EnrichResponse(tmdb.enrichBatch(Math.clamp(count, 1, MAX_BATCH)), null));
+		job.start();
+		return ResponseEntity.accepted().body(status());
+	}
+
+	// GET /api/tmdb/enrich : avancement de la tâche.
+	@GetMapping("/enrich")
+	public EnrichResponse status() {
+		var status = job.status();
+		return new EnrichResponse(status.running(), status.remaining(), null);
 	}
 }

@@ -33,5 +33,9 @@ public final class TmdbResponses {
 			long id,
 			String overview,
 			@JsonProperty("poster_path") String posterPath,
-			@JsonProperty("origin_country") List<String> originCountry) {}
+			@JsonProperty("production_countries") List<Country> productionCountries) {}
+
+	// Nom anglais du pays, quelle que soit la langue demandée (même format que le CSV TMDb).
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Country(String name) {}
 }

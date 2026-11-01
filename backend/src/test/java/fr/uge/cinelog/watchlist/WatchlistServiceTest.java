@@ -1,29 +1,28 @@
 package fr.uge.cinelog.watchlist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.domain.Limit;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import fr.uge.cinelog.title.TitleRepository;
 import fr.uge.cinelog.user.User;
 import fr.uge.cinelog.user.UserRepository;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 
 // Tests sur la vraie base H2 : @Transactional annule tout à la fin de chaque test.
-// enrich-on-read=false : aucun appel TMDb pendant les tests. L'application doit être arrêtée.
-@SpringBootTest(properties = "tmdb.enrich-on-read=false")
+// L'application doit être arrêtée.
+@SpringBootTest
 @Transactional
 class WatchlistServiceTest {
 	private static final long MATRIX = 133093;
@@ -32,13 +31,18 @@ class WatchlistServiceTest {
 	@Autowired WatchlistService watchlistService;
 	@Autowired WatchlistRepository watchlistRepository;
 	@Autowired UserRepository userRepository;
-	@Autowired TitleRepository titleRepository;
 
 	private long userId;
 
 	@BeforeEach
 	void createUser() {
 		userId = userRepository.saveAndFlush(new User("test-service")).getId();
+	}
+
+	// Vérifie que l'appel est rejeté avec ce code HTTP.
+	private static void assertStatus(HttpStatus expected, Executable call) {
+		var e = assertThrows(ResponseStatusException.class, call);
+		assertEquals(expected, e.getStatusCode());
 	}
 
 	@Test
@@ -52,20 +56,18 @@ class WatchlistServiceTest {
 	@Test
 	void addTwiceIsRejected() {
 		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
-		assertThrows(IllegalStateException.class, () -> watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED));
+		assertStatus(HttpStatus.CONFLICT, () -> watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED));
 	}
 
 	@Test
 	void addUnknownUserOrTitleIsRejected() {
-		assertThrows(NoSuchElementException.class, () -> watchlistService.add(-1, MATRIX, WatchlistStatus.TO_WATCH));
-		assertThrows(NoSuchElementException.class, () -> watchlistService.add(userId, -1, WatchlistStatus.TO_WATCH));
+		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.add(-1, MATRIX, WatchlistStatus.TO_WATCH));
+		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.add(userId, -1, WatchlistStatus.TO_WATCH));
 	}
 
 	@Test
-	void addWithoutEnrichmentDoesNotCallTmdb() {
-		var title = titleRepository.findByTmdbFetchedAtIsNullOrderByImdbVotesDesc(Limit.of(1)).getFirst();
-		watchlistService.add(userId, title.getId(), WatchlistStatus.TO_WATCH);
-		assertNull(titleRepository.findById(title.getId()).orElseThrow().getTmdbFetchedAt());
+	void addWithoutStatusIsRejected() {
+		assertStatus(HttpStatus.BAD_REQUEST, () -> watchlistService.add(userId, MATRIX, null));
 	}
 
 	@Test
@@ -81,6 +83,27 @@ class WatchlistServiceTest {
 	}
 
 	@Test
+	void rateOutOfRangeIsRejected() {
+		watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED);
+		assertStatus(HttpStatus.BAD_REQUEST, () -> watchlistService.rate(userId, MATRIX, 6));
+	}
+
+	@Test
+	void rateOrDateOfUnwatchedTitleIsRejected() {
+		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
+		assertStatus(HttpStatus.CONFLICT, () -> watchlistService.rate(userId, MATRIX, 4));
+		assertStatus(HttpStatus.CONFLICT,
+				() -> watchlistService.changeWatchedDate(userId, MATRIX, LocalDate.now().minusDays(1)));
+	}
+
+	@Test
+	void futureWatchedDateIsRejected() {
+		watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED);
+		assertStatus(HttpStatus.BAD_REQUEST,
+				() -> watchlistService.changeWatchedDate(userId, MATRIX, LocalDate.now().plusDays(1)));
+	}
+
+	@Test
 	void removeDeletesTheRow() {
 		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
 		watchlistService.remove(userId, MATRIX);
@@ -91,11 +114,11 @@ class WatchlistServiceTest {
 
 	@Test
 	void removeAbsentTitleIsRejected() {
-		assertThrows(NoSuchElementException.class, () -> watchlistService.remove(userId, MATRIX));
+		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.remove(userId, MATRIX));
 	}
 
 	@Test
 	void listOfUnknownUserIsRejected() {
-		assertThrows(NoSuchElementException.class, () -> watchlistService.list(-1));
+		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.list(-1));
 	}
 }

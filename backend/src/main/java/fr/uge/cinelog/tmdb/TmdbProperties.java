@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 // apiToken     : "API Read Access Token" du compte TMDb (envoyé en Authorization: Bearer).
 // baseUrl      : racine de l'API v3.
 // imageBaseUrl : préfixe des images, suivi de poster_path / profile_path.
-// language     : langue des synopsis (repli sur l'anglais si absent).
-// enrichOnRead : compléter un titre depuis TMDb la première fois qu'il est consulté.
+// language     : langue des synopsis (en-US)
+// enrichOnRead : récupérer la photo d'une personne la première fois qu'elle est consultée.
 @ConfigurationProperties("tmdb")
 public record TmdbProperties(String apiToken, String baseUrl, String imageBaseUrl, String language,
 		boolean enrichOnRead) {
