@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import fr.uge.cinelog.llm.LlmService.Answer;
 
-// Endpoints de test de Qwen. Une réponse prend de quelques secondes à une minute (CPU).
+// Endpoint de test de Qwen relié au catalogue. Une réponse prend de quelques secondes à une minute (CPU).
 @RestController
 @RequestMapping("/api/llm")
 public class LlmController {
@@ -18,12 +18,6 @@ public class LlmController {
 
 	public LlmController(LlmService service) {
 		this.service = service;
-	}
-
-	// POST /api/llm/ask : la question seule, sans la base.
-	@PostMapping("/ask")
-	public Answer ask(@RequestBody Question body) {
-		return service.ask(body.question());
 	}
 
 	// POST /api/llm/chat : la question avec les titres du catalogue les plus proches.

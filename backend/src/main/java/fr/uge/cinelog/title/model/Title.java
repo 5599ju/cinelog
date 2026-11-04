@@ -24,6 +24,8 @@ public class Title {
     private Integer duration;
     private Double imdbRating;
     private Long imdbVotes;
+    // NULL pour un film
+    private Integer episodeCount;
     // Complétés depuis TMDb (NULL après l'import IMDb)
     private String synopsis;
     private String posterUrl;
@@ -47,6 +49,7 @@ public class Title {
     public Integer getDuration() { return duration; }
     public Double getImdbRating() { return imdbRating; }
     public Long getImdbVotes() { return imdbVotes; }
+    public Integer getEpisodeCount() { return episodeCount; }
     public String getSynopsis() { return synopsis; }
     public String getPosterUrl() { return posterUrl; }
     public String getCountry() { return country; }

@@ -10,12 +10,12 @@ import fr.uge.cinelog.title.model.TitlePerson;
 import fr.uge.cinelog.title.model.TitleType;
 
 public record TitleDto(Long id, String imdbId, String title, TitleType type, Integer releaseYear,
-		Integer duration, Double imdbRating, String synopsis, String posterUrl, String country,
+		Integer duration, Integer episodeCount, Double imdbRating, String synopsis, String posterUrl, String country,
 		List<String> genres, List<String> directors, List<String> actors) {
 
 	public static TitleDto from(Title t) {
 		return new TitleDto(t.getId(), t.getImdbId(), t.getTitle(), t.getType(), t.getReleaseYear(),
-				t.getDuration(), t.getImdbRating(), t.getSynopsis(), t.getPosterUrl(), t.getCountry(),
+				t.getDuration(), t.getEpisodeCount(), t.getImdbRating(), t.getSynopsis(), t.getPosterUrl(), t.getCountry(),
 				t.getGenres().stream().map(Genre::getName).sorted().toList(),
 				names(t, PersonRole.DIRECTOR),
 				names(t, PersonRole.ACTOR));

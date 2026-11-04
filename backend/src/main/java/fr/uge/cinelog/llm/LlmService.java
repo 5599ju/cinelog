@@ -14,10 +14,8 @@ import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
 import fr.uge.cinelog.title.TitleDto;
 import fr.uge.cinelog.title.TitleService;
 
-// Deux façons d'interroger Qwen, pour comparer :
-//   ask  : la question seule. Qwen ne répond qu'avec ce qu'il a appris à l'entraînement.
-//   chat : RAG. Les titres du catalogue les plus proches de la question (embeddings) sont
-//          ajoutés au prompt, et Qwen doit répondre à partir d'eux.
+// RAG : les titres du catalogue les plus proches de la question (embeddings) sont ajoutés
+// au prompt, et Qwen doit répondre à partir d'eux plutôt que de ce qu'il a appris à l'entraînement.
 // Pas de transaction : une génération prend plusieurs secondes et ne lit pas la base.
 @Service
 public class LlmService {
@@ -30,16 +28,13 @@ public class LlmService {
 	// Sans grammaire : réponse en texte libre.
 	private static final String FREE_TEXT = "";
 
-	private static final String ASK_SYSTEM = """
-			Tu es un assistant cinéma. Réponds en français, de façon concise.""";
-
 	private static final String CHAT_SYSTEM = """
 			Tu es l'assistant de CineLog, une application de films et séries.
 			Réponds en français, en une ou deux phrases rédigées, sans recopier le format du catalogue.
 			Utilise uniquement les titres du catalogue fourni dans le message : ne cite aucun autre titre.
 			Si aucun titre du catalogue ne convient, dis-le simplement.""";
 
-	// Réponse de Qwen, et titres du catalogue donnés dans le prompt (vide pour ask).
+	// Réponse de Qwen, et titres du catalogue donnés dans le prompt.
 	public record Answer(String answer, List<SemanticMatch> sources) {}
 
 	private final LlmEngine engine;
@@ -50,11 +45,6 @@ public class LlmService {
 		this.engine = Objects.requireNonNull(engine);
 		this.embeddingService = embeddingService;
 		this.titleService = titleService;
-	}
-
-	public Answer ask(String question) {
-		checkQuestion(question);
-		return new Answer(engine.complete(ASK_SYSTEM, question.strip(), FREE_TEXT), List.of());
 	}
 
 	public Answer chat(String question) {
@@ -79,8 +69,11 @@ public class LlmService {
 
 	private static String line(TitleDto t) {
 		var parts = new StringBuilder("- ").append(t.title())
-				.append(" (").append(t.releaseYear() == null ? "?" : t.releaseYear()).append(", ").append(t.type())
-				.append(")");
+				.append(" (").append(t.releaseYear() == null ? "?" : t.releaseYear()).append(", ").append(t.type());
+		if (t.episodeCount() != null) {
+			parts.append(", ").append(t.episodeCount()).append(" épisodes");
+		}
+		parts.append(")");
 		if (!t.genres().isEmpty()) {
 			parts.append(" | ").append(String.join(", ", t.genres()));
 		}
