@@ -32,6 +32,10 @@ public final class LlamaCppEmbeddingEngine implements EmbeddingEngine, AutoClose
 		// Le contexte est partagé entre les slots : chacun garde CONTEXT_PER_SLOT tokens.
 		params.setParallel(properties.maxParallel());
 		params.setCtxSize(CONTEXT_PER_SLOT * properties.maxParallel());
+		// En mode embedding, un texte doit passer en un seul lot physique (ubatch, 512 par défaut)
+		// Sinon llama.cpp refuse les synopsis de plus de 512 tokens : "input is too large to process"
+		params.setBatchSize(CONTEXT_PER_SLOT);
+		params.setUbatchSize(CONTEXT_PER_SLOT);
 		this.model = new LlamaModel(params);
 		this.slots = new Semaphore(properties.maxParallel(), true);
 	}
