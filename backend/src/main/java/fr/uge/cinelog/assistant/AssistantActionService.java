@@ -2,6 +2,7 @@ package fr.uge.cinelog.assistant;
 
 import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.models.*;
+import fr.uge.cinelog.embedding.EmbeddingService;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.watchlist.WatchlistService;
@@ -15,17 +16,23 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class AssistantActionService {
+    // Nombre de titres renvoyes par une recherche par description (SEARCH).
+    private static final int SEARCH_RESULTS = 5;
     private final WatchlistService watchlistService;
     private final TitleService titleService;
+    private final EmbeddingService embeddingService;
     private final String helpText;
 
     public AssistantActionService(WatchlistService watchlistService, TitleService titleService,
+                                  EmbeddingService embeddingService,
                                   @Value("classpath:prompts/assistant-help.txt") Resource help) {
         this.watchlistService = Objects.requireNonNull(watchlistService);
         this.titleService = Objects.requireNonNull(titleService);
+        this.embeddingService = Objects.requireNonNull(embeddingService);
         this.helpText = read(help);
     }
 
@@ -39,7 +46,8 @@ public class AssistantActionService {
                 case Rate r -> rate(userId, r);
                 case Info i -> info(i);
                 case Help _ -> ActionResult.text(helpText);
-                case ListWatchlist _, Search _, Similar _, Recommend _ ->
+                case Search s -> search(s);
+                case ListWatchlist _, Similar _, Recommend _ ->
                         ActionResult.text("Cette fonctionnalite arrive bientot.");
                 case Unknown _ ->
                         ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
@@ -80,6 +88,17 @@ public class AssistantActionService {
         var title = titleService.findById(summary.id())
                 .orElseThrow(() -> new IllegalArgumentException("Titre introuvable : " + action.title()));
         return new ActionResult("Voici les informations sur " + summary.title() + ".", List.of(title));
+    }
+
+    private ActionResult search(Search action) {
+        var titles = embeddingService.search(action.description(), SEARCH_RESULTS).stream()
+                .map(match -> titleService.findById(match.title().id()))
+                .flatMap(Optional::stream)
+                .toList();
+        if (titles.isEmpty()) {
+            return ActionResult.text("Aucun titre ne correspond a cette description.");
+        }
+        return new ActionResult("Voici les titres qui correspondent le mieux a ta description :", titles);
     }
 
     private TitleSummaryDto findTitle(String name) {

@@ -16,6 +16,7 @@ Actions disponibles :
 
 Regles :
 - Recopie les titres tels que l'utilisateur les ecrit, sans les traduire.
+- Pour SEARCH, ecris la description en anglais (les synopsis du catalogue sont en anglais).
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
 
@@ -23,6 +24,7 @@ Exemples :
 "mets Dune et Alien en vu" -> {"actions":[{"type":"CHANGE_STATUS","title":"Dune","status":"WATCHED"},{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED"}]}
 "ajoute Inception" -> {"actions":[{"type":"ADD","title":"Inception","status":"TO_WATCH"}]}
 "je mets 4 a Titanic et retire Avatar" -> {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","title":"Avatar"}]}
+"c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
 "je peux mettre quelle note ?" -> {"actions":[{"type":"HELP"}]}
 "il fait beau ?" -> {"actions":[{"type":"UNKNOWN"}]}
