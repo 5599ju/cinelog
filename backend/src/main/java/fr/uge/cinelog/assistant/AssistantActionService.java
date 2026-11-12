@@ -4,8 +4,10 @@ import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.AssistantDto.Choice;
 import fr.uge.cinelog.assistant.models.*;
 import fr.uge.cinelog.embedding.EmbeddingService;
+import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
+import fr.uge.cinelog.title.model.TitleType;
 import fr.uge.cinelog.watchlist.WatchlistService;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +29,10 @@ import java.util.function.Supplier;
 public class AssistantActionService {
     // Nombre de titres renvoyes par une recherche par description (SEARCH) pour embedding.
     private static final int SEARCH_RESULTS = 5;
+    // Titres proches demandes a l'embedding avant de filtrer par type (il en faut plus que 5 pour en garder 5).
+    private static final int SEARCH_POOL = 100;
+    // Poids du bonus de popularite : rank = ressemblance + POPULARITY_WEIGHT * log10(votes).
+    private static final double POPULARITY_WEIGHT = 0.02;
     // Nombre de titres proposes quand le nom donne ne suffit pas a trouver un seul titre.
     private static final int MAX_CHOICES = 5;
 
@@ -165,7 +172,10 @@ public class AssistantActionService {
 
     // SEARCH : retrouve des titres a partir d'une description de leur histoire (embeddings).
       private ActionResult search(Search action) {
-        var titles = embeddingService.search(action.description(), SEARCH_RESULTS).stream()
+        var titles = embeddingService.search(action.description(), SEARCH_POOL).stream()
+                .filter(match -> hasType(match.title(), action.titleType()))
+                .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
+                .limit(SEARCH_RESULTS)
                 .map(match -> titleService.findById(match.title().id()))
                 .flatMap(Optional::stream)
                 .toList();
@@ -173,6 +183,21 @@ public class AssistantActionService {
             return ActionResult.text("Aucun titre ne correspond a cette description.");
         }
         return ActionResult.withTitles("Voici les titres qui correspondent le mieux a ta description :", titles);
+    }
+
+    //moyenne entre le score du embedding et de la popularite
+// on prend le nombre de vote et si null alors on met 1 au lieu de 0 (car quand on utilisera log10(0) -infini) donc 1.
+//ensuite on prend le score de ressemblance + 0.02*(le nombre de chiffre du votes) pour faire
+    //la moyenne + un bonus de popularite
+    // 0.02 : petit poids pour que la popularite fasse seulement de petites differences
+// et que la ressemblance (le sens) reste le critere principal
+    private static double rank(SemanticMatch match) {
+        var votes = Objects.requireNonNullElse(match.title().imdbVotes(), 1L);
+        return match.score() + POPULARITY_WEIGHT * Math.log10(votes);
+    }
+
+    private static boolean hasType(TitleSummaryDto title, TitleType type) {
+        return type == null || title.type() == type;
     }
 
     private static String read(Resource resource) {
