@@ -2,6 +2,7 @@ package fr.uge.cinelog.title;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class TitleService {
+
+	public record Candidates(boolean exact, List<TitleSummaryDto> titles) {
+		public Candidates {
+			titles = List.copyOf(titles);
+		}
+	}
+
 	private final TitleRepository titleRepository;
 
 	public TitleService(TitleRepository titleRepository) {
@@ -19,6 +27,31 @@ public class TitleService {
 
 	public Optional<TitleDto> findById(long id) {
 		return titleRepository.findById(id).map(TitleDto::from);
+	}
+
+	public Optional<TitleSummaryDto> findSummaryById(long id) {
+		return titleRepository.findById(id).map(TitleSummaryDto::from);
+	}
+
+// ici on cherche les titres exact et approximatif
+	//donc si pas de titre exacte en renvoi les approx
+	//si il y a un seul titre exact ET qu'il est le premier des approx (le plus connu du coup), on le renvoi cest le bon film
+	//sinon on concaten les deux et envoi 5 titre pour que l'utilisateur choisit
+	public Candidates candidates(String name, int max) {
+		var text = name.strip(); //retire espace debut fin (trim)
+		// Limit est un objet spring pour dire "donne-moi au plus max lignes" et le of pour creer un objet Limit au lieu de faire new
+		var exact = titleRepository.findByTitleIgnoreCaseOrderByImdbVotesDesc(text, Limit.of(max)).stream()
+				.map(TitleSummaryDto::from)
+				.toList();
+		var approx = search(text, max);
+		if (exact.isEmpty()) {
+			return new Candidates(false, approx);
+		}
+		if (exact.size() == 1 && exact.getFirst().equals(approx.getFirst())) {
+			return new Candidates(true, exact);
+		}
+		var both = Stream.concat(exact.stream(), approx.stream()).distinct().limit(max).toList();
+		return new Candidates(true, both);
 	}
 
 	public List<TitleDto> findByTitle(String title) {

@@ -2,6 +2,7 @@ package fr.uge.cinelog.assistant;
 
 import fr.uge.cinelog.assistant.AssistantDto.AssistantRequest;
 import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
+import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Objects;
@@ -15,8 +16,18 @@ public class AssistantController {
         this.assistantService = Objects.requireNonNull(assistantService);
     }
 
+    // POST /api/users/{userId}/assistant  corps : {"message":"ajoute Dune"}
+    // Une reponse peut prendre plusieurs secondes (Qwen tourne sur le CPU).
     @PostMapping
     public AssistantResponse ask(@PathVariable long userId, @RequestBody AssistantRequest request) {
         return assistantService.ask(userId, request.message());
+    }
+
+    // POST /api/users/{userId}/assistant/choice
+    // corps : {"action":{"type":"ADD","title":"Dune","status":"TO_WATCH"},"titleId":1160419}
+    // Appele par le front quand l'utilisateur clique sur un des titres proposes dans choices.
+    @PostMapping("/choice")
+    public AssistantResponse choose(@PathVariable long userId, @RequestBody ChoiceRequest request) {
+        return assistantService.choose(userId, request);
     }
 }

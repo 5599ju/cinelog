@@ -1,11 +1,13 @@
 package fr.uge.cinelog.assistant;
 
 import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
+import fr.uge.cinelog.assistant.AssistantDto.Choice;
 import fr.uge.cinelog.assistant.models.*;
 import fr.uge.cinelog.embedding.EmbeddingService;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.watchlist.WatchlistService;
+import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -17,11 +19,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
+
 
 @Service
 public class AssistantActionService {
-    // Nombre de titres renvoyes par une recherche par description (SEARCH).
+    // Nombre de titres renvoyes par une recherche par description (SEARCH) pour embedding.
     private static final int SEARCH_RESULTS = 5;
+    // Nombre de titres proposes quand le nom donne ne suffit pas a trouver un seul titre.
+    private static final int MAX_CHOICES = 5;
+
     private final WatchlistService watchlistService;
     private final TitleService titleService;
     private final EmbeddingService embeddingService;
@@ -38,20 +45,67 @@ public class AssistantActionService {
 
     public ActionResult execute(long userId, AssistantAction action) {
         Objects.requireNonNull(action);
+        return safely(() -> switch (action) {
+            case Add a -> onTitle(userId, a, a.title());
+            case Remove r -> onTitle(userId, r, r.title());
+            case ChangeStatus c -> onTitle(userId, c, c.title());
+            case Rate r -> onTitle(userId, r, r.title());
+            case Info i -> onTitle(userId, i, i.title());
+            case Help _ -> ActionResult.text(helpText);
+            case Search s -> search(s);
+            case ListWatchlist l -> list(userId, l.status());
+            case Similar _, Recommend _ ->
+                    ActionResult.text("Cette fonctionnalite arrive bientot.");
+            case Unknown _ ->
+                    ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
+        });
+    }
+
+
+    public ActionResult choose(long userId, AssistantAction action, long titleId) {
+        Objects.requireNonNull(action);
+        return safely(() -> {
+            var title = titleService.findSummaryById(titleId)
+                    .orElseThrow(() -> new IllegalArgumentException("Titre introuvable : " + titleId));
+            return onResolvedTitle(userId, action, title);
+        });
+    }
+
+    // - aucun titre                                 -> message "Je n'ai pas trouve le titre"
+    // - 1 seul titre exact (et le plus connu)       -> execute l'action (onResolvedTitle)
+    // - plusieurs titres (exacts ou approchants)    -> renvoie un Choice : rien n'est execute
+    private ActionResult onTitle(long userId, AssistantAction action, String name) {
+        var candidates = titleService.candidates(name, MAX_CHOICES);
+        var titles = candidates.titles();
+        if (titles.isEmpty()) {
+            return ActionResult.text("Je n'ai pas trouve le titre : " + name);
+        }
+        if (candidates.exact() && titles.size() == 1) {
+            return onResolvedTitle(userId, action, titles.getFirst());
+        }
+        var question = candidates.exact()
+                ? "Plusieurs titres correspondent a \"" + name + "\", lequel veux-tu ?"
+                : "Je n'ai pas trouve \"" + name + "\" exactement, tu parles peut-etre de :";
+        return ActionResult.choice(question, new Choice(action, titles));
+    }
+
+ //quand le titre est exact on execute l'action directment
+    private ActionResult onResolvedTitle(long userId, AssistantAction action, TitleSummaryDto title) {
+        return switch (action) {
+            case Add a -> add(userId, title, a.status());
+            case Remove _ -> remove(userId, title);
+            case ChangeStatus c -> changeStatus(userId, title, c.status());
+            case Rate r -> rate(userId, title, r.rating());
+            case Info _ -> info(title);
+            case Help _, Search _, ListWatchlist _, Similar _, Recommend _, Unknown _ ->
+                    throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
+        };
+    }
+
+    //transforme exception en actionResult pour eviter d'avoir une erreur quand l'exception remonte (500 404 .. )
+    private static ActionResult safely(Supplier<ActionResult> action) {
         try {
-            return switch (action) {
-                case Add a -> add(userId, a);
-                case Remove r -> remove(userId, r);
-                case ChangeStatus c -> changeStatus(userId, c);
-                case Rate r -> rate(userId, r);
-                case Info i -> info(i);
-                case Help _ -> ActionResult.text(helpText);
-                case Search s -> search(s);
-                case ListWatchlist _, Similar _, Recommend _ ->
-                        ActionResult.text("Cette fonctionnalite arrive bientot.");
-                case Unknown _ ->
-                        ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
-            };
+            return action.get();
         } catch (ResponseStatusException e) {
             return ActionResult.text(Objects.requireNonNullElse(e.getReason(), "Action impossible."));
         } catch (IllegalArgumentException e) {
@@ -59,38 +113,58 @@ public class AssistantActionService {
         }
     }
 
-    private ActionResult add(long userId, Add action) {
-        var title = findTitle(action.title());
-        watchlistService.add(userId, title.id(), action.status());
+    // ADD : ajoute le titre a la watchlist avec le statut demande (TO_WATCH par defaut, voir Add).
+    private ActionResult add(long userId, TitleSummaryDto title, WatchlistStatus status) {
+        watchlistService.add(userId, title.id(), status);
         return ActionResult.text(title.title() + " ajoute a ta watchlist.");
     }
 
-    private ActionResult remove(long userId, Remove action) {
-        var title = findTitle(action.title());
+    // REMOVE : retire le titre de la watchlist (404 si absent, transforme en message par safely).
+    private ActionResult remove(long userId, TitleSummaryDto title) {
         watchlistService.remove(userId, title.id());
         return ActionResult.text(title.title() + " retire de ta watchlist.");
     }
 
-    private ActionResult changeStatus(long userId, ChangeStatus action) {
-        var title = findTitle(action.title());
-        watchlistService.changeStatus(userId, title.id(), action.status());
-        return ActionResult.text(title.title() + " passe en " + action.status() + ".");
+    // CHANGE_STATUS : passe le titre en TO_WATCH, WATCHING ou WATCHED.
+    private ActionResult changeStatus(long userId, TitleSummaryDto title, WatchlistStatus status) {
+        watchlistService.changeStatus(userId, title.id(), status);
+        return ActionResult.text(title.title() + " passe en " + status + ".");
     }
 
-    private ActionResult rate(long userId, Rate action) {
-        var title = findTitle(action.title());
-        watchlistService.rate(userId, title.id(), action.rating());
-        return ActionResult.text(title.title() + " note " + action.rating() + "/5.");
+    // RATE : note le titre de 1 a 5 (409 si le titre n'est pas encore vu, voir WatchlistService.rate).
+    private ActionResult rate(long userId, TitleSummaryDto title, int rating) {
+        watchlistService.rate(userId, title.id(), rating);
+        return ActionResult.text(title.title() + " note " + rating + "/5.");
     }
 
-    private ActionResult info(Info action) {
-        var summary = findTitle(action.title());
+    // INFO : renvoie la fiche complete du titre (TitleDto : synopsis, genres, acteurs) dans titles.
+    private ActionResult info(TitleSummaryDto summary) {
         var title = titleService.findById(summary.id())
-                .orElseThrow(() -> new IllegalArgumentException("Titre introuvable : " + action.title()));
-        return new ActionResult("Voici les informations sur " + summary.title() + ".", List.of(title));
+                .orElseThrow(() -> new IllegalArgumentException("Titre introuvable : " + summary.title()));
+        return ActionResult.withTitles("Voici les informations sur " + summary.title() + ".", List.of(title));
     }
 
-    private ActionResult search(Search action) {
+    // LIST : toute la watchlist (status null) ou seulement les titres d'un statut.
+    private ActionResult list(long userId, WatchlistStatus status) {
+        var entries = watchlistService.list(userId).stream()
+                .filter(entry -> status == null || entry.status() == status)
+                .toList();
+        var label = status == null ? "dans ta watchlist" : label(status);
+        var message = entries.isEmpty() ? "Aucun titre " + label + "." : entries.size() + " titre(s) " + label + " :";
+        return ActionResult.withWatchlist(message, entries);
+    }
+
+
+    private static String label(WatchlistStatus status) {
+        return switch (status) {
+            case TO_WATCH -> "a voir";
+            case WATCHING -> "en cours";
+            case WATCHED -> "vu(s)";
+        };
+    }
+
+    // SEARCH : retrouve des titres a partir d'une description de leur histoire (embeddings).
+      private ActionResult search(Search action) {
         var titles = embeddingService.search(action.description(), SEARCH_RESULTS).stream()
                 .map(match -> titleService.findById(match.title().id()))
                 .flatMap(Optional::stream)
@@ -98,12 +172,7 @@ public class AssistantActionService {
         if (titles.isEmpty()) {
             return ActionResult.text("Aucun titre ne correspond a cette description.");
         }
-        return new ActionResult("Voici les titres qui correspondent le mieux a ta description :", titles);
-    }
-
-    private TitleSummaryDto findTitle(String name) {
-        return titleService.search(name, 1).stream().findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Je n'ai pas trouve le titre : " + name));
+        return ActionResult.withTitles("Voici les titres qui correspondent le mieux a ta description :", titles);
     }
 
     private static String read(Resource resource) {

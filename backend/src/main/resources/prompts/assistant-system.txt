@@ -25,6 +25,8 @@ Exemples :
 "ajoute Inception" -> {"actions":[{"type":"ADD","title":"Inception","status":"TO_WATCH"}]}
 "je mets 4 a Titanic et retire Avatar" -> {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","title":"Avatar"}]}
 "c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation"}]}
+"montre ma watchlist" -> {"actions":[{"type":"LIST","status":null}]}
+"qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
 "je peux mettre quelle note ?" -> {"actions":[{"type":"HELP"}]}
 "il fait beau ?" -> {"actions":[{"type":"UNKNOWN"}]}

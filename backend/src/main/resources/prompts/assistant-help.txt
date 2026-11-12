@@ -2,6 +2,7 @@ Voici ce que je sais faire :
 - Ajouter ou retirer un titre de ta watchlist ("ajoute Dune", "retire Titanic").
 - Changer le statut d'un titre : a voir, en cours ou vu ("mets Dune en vu").
 - Noter un titre de 1 a 5 etoiles, une fois que tu l'as vu ("je mets 4 a Inception").
+- Afficher ta watchlist, en entier ou par statut ("montre ce que j'ai vu").
 - Te donner les informations d'un titre ("c'est quoi Interstellar ?").
 - Retrouver un titre a partir de son histoire ("le film ou un hacker decouvre que le monde est une simulation").
 3 actions maximum par message.
