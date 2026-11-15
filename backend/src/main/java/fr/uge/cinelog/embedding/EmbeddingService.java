@@ -63,7 +63,19 @@ public class EmbeddingService {
 
 	// Les max titres dont le synopsis est le plus proche de la recherche, en langage naturel.
 	public List<SemanticMatch> search(String query, int max) {
-		var matches = index.nearest(vector(QUERY_PREFIX + query.strip()), max);
+		return toMatches(index.nearest(vector(QUERY_PREFIX + query.strip()), max));
+	}
+
+public List<SemanticMatch> similar(long titleId, int max) {
+		return index.vectorOf(titleId)
+				.map(vector -> index.nearest(vector, max + 1).stream()
+						.filter(match -> match.titleId() != titleId)
+						.toList())
+				.map(this::toMatches)
+				.orElse(List.of());
+	}
+
+	private List<SemanticMatch> toMatches(List<EmbeddingIndex.Match> matches) {
 		var titles = titleRepository.findAllById(matches.stream().map(EmbeddingIndex.Match::titleId).toList())
 				.stream().collect(Collectors.toMap(Title::getId, Function.identity()));
 		// findAllById ne garde pas l'ordre : on reprend celui des scores.

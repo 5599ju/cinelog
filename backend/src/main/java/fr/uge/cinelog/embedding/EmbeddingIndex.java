@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -50,6 +51,10 @@ public class EmbeddingIndex {
 
 	public void put(long titleId, float[] vector) {
 		vectors.put(titleId, Objects.requireNonNull(vector));
+	}
+
+	public Optional<float[]> vectorOf(long titleId) {
+		return Optional.ofNullable(vectors.get(titleId));
 	}
 
 	public int size() {
