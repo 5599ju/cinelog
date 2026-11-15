@@ -9,6 +9,7 @@ import fr.uge.cinelog.title.TitleDto;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.title.model.TitleType;
+import fr.uge.cinelog.watchlist.WatchlistDto;
 import fr.uge.cinelog.watchlist.WatchlistService;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,10 +20,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 import java.util.function.Supplier;
 
 
@@ -36,6 +41,10 @@ public class AssistantActionService {
     private static final double POPULARITY_WEIGHT = 0.02;
     // Nombre de titres proposes quand le nom donne ne suffit pas a trouver un seul titre.
     private static final int MAX_CHOICES = 5;
+    // RECOMMEND 
+    private static final int RECOMMENDATIONS = 5;
+    private static final int MIN_LIKED_RATING = 4;
+    private static final int BEST_SIMILAR = 20;
 
     private final WatchlistService watchlistService;
     private final TitleService titleService;
@@ -63,8 +72,7 @@ public class AssistantActionService {
             case Search s -> search(s);
             case ListWatchlist l -> list(userId, l.status());
             case Similar s -> onTitle(userId, s, s.title());
-            case Recommend _ ->
-                    ActionResult.text("Cette fonctionnalite arrive bientot.");
+            case Recommend r -> recommend(userId, r);
             case Unknown _ ->
                     ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
         });
@@ -107,7 +115,8 @@ public class AssistantActionService {
             case Rate r -> rate(userId, title, r.rating());
             case Info _ -> info(title);
             case Similar s -> similar(title, s.titleType());
-            case Help _, Search _, ListWatchlist _, Recommend _, Unknown _ ->
+            case Recommend r -> recommendFrom(userId, title, r.titleType());
+            case Help _, Search _, ListWatchlist _, Unknown _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
     }
@@ -203,8 +212,8 @@ public class AssistantActionService {
     }
 
     //moyenne entre le score du embedding et de la popularite
-// on prend le nombre de vote et si null alors on met 1 au lieu de 0 (car quand on utilisera log10(0) -infini) donc 1.
-//ensuite on prend le score de ressemblance + 0.02*(le nombre de chiffre du votes) pour faire
+    // on prend le nombre de vote et si null alors on met 1 au lieu de 0 (car quand on utilisera log10(0) -infini) donc 1.
+    //ensuite on prend le score de ressemblance + 0.02*(le nombre de chiffre du votes) pour faire
     //la moyenne + un bonus de popularite
     // 0.02 : petit poids pour que la popularite fasse seulement de petites differences
 // et que la ressemblance (le sens) reste le critere principal
@@ -215,6 +224,45 @@ public class AssistantActionService {
 
     private static boolean hasType(TitleSummaryDto title, TitleType type) {
         return type == null || title.type() == type;
+    }
+
+    
+    private ActionResult recommend(long userId, Recommend action) {
+        var liked = watchlistService.list(userId).stream()
+                .filter(entry -> entry.status() == WatchlistStatus.WATCHED)
+                .filter(entry -> entry.rating() != null && entry.rating() >= MIN_LIKED_RATING)
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (liked.isEmpty()) {
+            return ActionResult.text("Note des titres que tu as vus (4 ou 5 etoiles) pour que je puisse te recommander.");
+        }
+        Collections.shuffle(liked, ThreadLocalRandom.current());   // melange, puis on garde les 5 premiers
+        var proposed = liked.stream()
+                .limit(RECOMMENDATIONS)
+                .map(entry -> titleService.findSummaryById(entry.titleId()))
+                .flatMap(Optional::stream)
+                .toList();
+        return ActionResult.choice("A partir de quel titre que tu as aime veux-tu des recommandations ?",
+                new Choice(action, proposed));
+    }
+
+   private ActionResult recommendFrom(long userId, TitleSummaryDto title, TitleType type) {
+        var excluded = watchlistService.list(userId).stream().map(WatchlistDto::titleId).collect(Collectors.toSet());
+        var best = new ArrayList<>(embeddingService.similar(title.id(), SEARCH_POOL).stream()
+                .filter(match -> !excluded.contains(match.title().id()))
+                .filter(match -> hasType(match.title(), type))
+                .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
+                .limit(BEST_SIMILAR)
+                .toList());
+        Collections.shuffle(best, ThreadLocalRandom.current());
+        var titles = best.stream()
+                .limit(RECOMMENDATIONS)
+                .map(match -> titleService.findById(match.title().id()))
+                .flatMap(Optional::stream)
+                .toList();
+        if (titles.isEmpty()) {
+            return ActionResult.text("Je n'ai trouve aucun titre a te recommander a partir de " + title.title() + ".");
+        }
+        return ActionResult.withTitles("Parce que tu as aime " + title.title() + ", je te recommande :", titles);
     }
 
     private static String read(Resource resource) {

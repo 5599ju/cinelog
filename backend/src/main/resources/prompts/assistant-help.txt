@@ -4,7 +4,7 @@ Voici ce que je sais faire :
 - Noter un titre de 1 a 5 etoiles, une fois que tu l'as vu ("je mets 4 a Inception").
 - Afficher ta watchlist, en entier ou par statut ("montre ce que j'ai vu").
 - Te donner les informations d'un titre ("c'est quoi Interstellar ?").
+- Te recommander des titres selon tes gouts ("recommande-moi une serie").
 - Trouver des titres similaires a un titre ("des films comme Inception").
 - Retrouver un titre a partir de son histoire ("le film ou un hacker decouvre que le monde est une simulation").
 3 actions maximum par message.
-Bientot : te recommander des titres selon tes gouts.

@@ -10,14 +10,14 @@ Actions disponibles :
 - LIST : afficher la watchlist, status = null pour tout afficher.
 - SEARCH : retrouver un titre a partir d'une description de son histoire.
 - SIMILAR : titres ressemblant a un titre donne.
-- RECOMMEND : conseil selon les gouts, genre = null si non precise.
+- RECOMMEND : conseil de titres selon les gouts de l'utilisateur.
 - HELP : l'utilisateur demande ce que tu sais faire, comment t'utiliser, ou une regle de l'application (notes possibles, statuts...).
 - UNKNOWN : demande sans aucun rapport avec les films, les series ou l'application.
 
 Regles :
 - Recopie les titres tels que l'utilisateur les ecrit, sans les traduire.
 - Pour SEARCH, ecris la description en anglais (les synopsis du catalogue sont en anglais).
-- Pour SEARCH et SIMILAR, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
+- Pour SEARCH, SIMILAR et RECOMMEND, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
 
@@ -30,6 +30,8 @@ Exemples :
 "un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","titleType":null}]}
 "des films comme Inception" -> {"actions":[{"type":"SIMILAR","title":"Inception","titleType":"MOVIE"}]}
 "un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","titleType":null}]}
+"recommande moi une serie" -> {"actions":[{"type":"RECOMMEND","titleType":"SERIE"}]}
+"tu me conseilles quoi ?" -> {"actions":[{"type":"RECOMMEND","titleType":null}]}
 "montre ma watchlist" -> {"actions":[{"type":"LIST","status":null}]}
 "qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
