@@ -1,5 +1,7 @@
 package fr.uge.cinelog.person.model;
 
+import java.util.Objects;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
@@ -16,5 +18,6 @@ public class Person {
     public String getName() { return name; }
     public String getPhotoUrl() { return photoUrl; }
 
-    public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
+    // Photo trouvée sur TMDb.
+    public void applyTmdbPhoto(String photoUrl) { this.photoUrl = Objects.requireNonNull(photoUrl); }
 }

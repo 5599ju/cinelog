@@ -54,10 +54,6 @@ public class TitleService {
 		return new Candidates(true, both);
 	}
 
-	public List<TitleDto> findByTitle(String title) {
-		return titleRepository.findByTitleIgnoreCase(title).stream().map(TitleDto::from).toList();
-	}
-
 	public List<TitleSummaryDto> search(String text, int max) {
 		return titleRepository.findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(text.strip(), Limit.of(max))
 				.stream().map(TitleSummaryDto::from).toList();

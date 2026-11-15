@@ -27,12 +27,6 @@ public class TitleController {
 		return ResponseEntity.of(titleService.findById(id));
 	}
 
-	// GET /api/titles?title=The Matrix
-	@GetMapping
-	public List<TitleDto> byTitle(@RequestParam String title) {
-		return titleService.findByTitle(title);
-	}
-
 	// GET /api/titles/search?q=matrix : titres contenant le texte, 20 au plus, les plus votés d'abord
 	@GetMapping("/search")
 	public ResponseEntity<List<TitleSummaryDto>> search(@RequestParam String q) {

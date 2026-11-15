@@ -27,8 +27,8 @@ public class TitlePerson {
 	// Rang du crédit selon IMDb (1 = premier crédité).
 	private Integer ordering;
 
-	public Title getTitle() { return title; }
-	public Person getPerson() { return person; }
-	public PersonRole getRole() { return id.role(); }
-	public Integer getOrdering() { return ordering; }
+	// Lus seulement par Title (même package).
+	Person getPerson() { return person; }
+	PersonRole getRole() { return id.role(); }
+	Integer getOrdering() { return ordering; }
 }

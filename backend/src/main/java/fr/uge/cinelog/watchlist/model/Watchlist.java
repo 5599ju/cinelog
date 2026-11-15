@@ -99,10 +99,6 @@ public class Watchlist {
         ratedAt = LocalDateTime.now();
     }
 
-    public User getUser() {
-        return user;
-    }
-
     public Title getTitle() {
         return title;
     }

@@ -33,6 +33,14 @@ class EmbeddingIndexTest {
 	}
 
 	@Test
+	void putCopiesTheVector() {
+		var vector = Vectors.truncate(new float[] { 0, -1 }, 2);
+		index.put(5, vector);
+		vector[1] = 1; // modifier le tableau après coup ne doit pas changer l'index
+		assertEquals(5L, index.nearest(new float[] { 0, -1 }, 1).getFirst().titleId());
+	}
+
+	@Test
 	void putReplacesTheVector() {
 		index.put(4, Vectors.truncate(new float[] { 1, 0 }, 2));
 		assertEquals(4, index.size());
