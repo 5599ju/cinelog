@@ -5,6 +5,7 @@ import fr.uge.cinelog.assistant.AssistantDto.Choice;
 import fr.uge.cinelog.assistant.models.*;
 import fr.uge.cinelog.embedding.EmbeddingService;
 import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
+import fr.uge.cinelog.title.TitleDto;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.title.model.TitleType;
@@ -61,7 +62,8 @@ public class AssistantActionService {
             case Help _ -> ActionResult.text(helpText);
             case Search s -> search(s);
             case ListWatchlist l -> list(userId, l.status());
-            case Similar _, Recommend _ ->
+            case Similar s -> onTitle(userId, s, s.title());
+            case Recommend _ ->
                     ActionResult.text("Cette fonctionnalite arrive bientot.");
             case Unknown _ ->
                     ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
@@ -104,7 +106,8 @@ public class AssistantActionService {
             case ChangeStatus c -> changeStatus(userId, title, c.status());
             case Rate r -> rate(userId, title, r.rating());
             case Info _ -> info(title);
-            case Help _, Search _, ListWatchlist _, Similar _, Recommend _, Unknown _ ->
+            case Similar s -> similar(title, s.titleType());
+            case Help _, Search _, ListWatchlist _, Recommend _, Unknown _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
     }
@@ -172,17 +175,31 @@ public class AssistantActionService {
 
     // SEARCH : retrouve des titres a partir d'une description de leur histoire (embeddings).
       private ActionResult search(Search action) {
-        var titles = embeddingService.search(action.description(), SEARCH_POOL).stream()
-                .filter(match -> hasType(match.title(), action.titleType()))
+        var titles = bestTitles(embeddingService.search(action.description(), SEARCH_POOL), action.titleType());
+        if (titles.isEmpty()) {
+            return ActionResult.text("Aucun titre ne correspond a cette description.");
+        }
+        return ActionResult.withTitles("Voici les titres qui correspondent le mieux a ta description :", titles);
+    }
+
+    
+    // SIMILAR : les titres dont le vecteur est le plus proche de celui du titre donne.
+    private ActionResult similar(TitleSummaryDto title, TitleType type) {
+        var titles = bestTitles(embeddingService.similar(title.id(), SEARCH_POOL), type);
+        if (titles.isEmpty()) {
+            return ActionResult.text("Je n'ai pas trouve de titres similaires a " + title.title() + ".");
+        }
+        return ActionResult.withTitles("Titres similaires a " + title.title() + " :", titles);
+    }
+
+    private List<TitleDto> bestTitles(List<SemanticMatch> matches, TitleType type) {
+        return matches.stream()
+                .filter(match -> hasType(match.title(), type))
                 .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
                 .limit(SEARCH_RESULTS)
                 .map(match -> titleService.findById(match.title().id()))
                 .flatMap(Optional::stream)
                 .toList();
-        if (titles.isEmpty()) {
-            return ActionResult.text("Aucun titre ne correspond a cette description.");
-        }
-        return ActionResult.withTitles("Voici les titres qui correspondent le mieux a ta description :", titles);
     }
 
     //moyenne entre le score du embedding et de la popularite

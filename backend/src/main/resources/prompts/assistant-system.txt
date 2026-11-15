@@ -17,7 +17,7 @@ Actions disponibles :
 Regles :
 - Recopie les titres tels que l'utilisateur les ecrit, sans les traduire.
 - Pour SEARCH, ecris la description en anglais (les synopsis du catalogue sont en anglais).
-- Pour SEARCH, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
+- Pour SEARCH et SIMILAR, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
 
@@ -28,6 +28,8 @@ Exemples :
 "c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation","titleType":"MOVIE"}]}
 "la serie avec des zombies apres la fin du monde" -> {"actions":[{"type":"SEARCH","description":"survivors fight zombies after the apocalypse","titleType":"SERIE"}]}
 "un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","titleType":null}]}
+"des films comme Inception" -> {"actions":[{"type":"SIMILAR","title":"Inception","titleType":"MOVIE"}]}
+"un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","titleType":null}]}
 "montre ma watchlist" -> {"actions":[{"type":"LIST","status":null}]}
 "qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
