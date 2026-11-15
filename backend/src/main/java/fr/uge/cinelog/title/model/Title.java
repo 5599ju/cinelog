@@ -1,6 +1,9 @@
 package fr.uge.cinelog.title.model;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import jakarta.persistence.Entity;
@@ -11,6 +14,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
+
+import fr.uge.cinelog.person.model.PersonRole;
 
 @Entity
 public class Title {
@@ -53,9 +58,29 @@ public class Title {
     public String getSynopsis() { return synopsis; }
     public String getPosterUrl() { return posterUrl; }
     public String getCountry() { return country; }
-    public LocalDateTime getTmdbFetchedAt() { return tmdbFetchedAt; }
-    public Set<Genre> getGenres() { return genres; }
-    public Set<TitlePerson> getCredits() { return credits; }
+
+    // Les collections ne sortent jamais de l'entité : on renvoie des copies non modifiables
+    // de ce dont l'appelant a besoin (des noms), pas les Set gérés par Hibernate.
+
+    // Noms des genres, par ordre alphabétique.
+    public List<String> genreNames() {
+    	return genres.stream().map(Genre::getName).sorted().toList();
+    }
+
+    // Noms des personnes de ce rôle, dans l'ordre du générique IMDb (premier crédité en tête).
+    public List<String> creditNames(PersonRole role) {
+    	Objects.requireNonNull(role);
+    	return credits.stream()
+    			.filter(c -> c.getRole() == role)
+    			.sorted(Comparator.comparing(TitlePerson::getOrdering, Comparator.nullsLast(Comparator.naturalOrder())))
+    			.map(c -> c.getPerson().getName())
+    			.toList();
+    }
+
+    // TMDb a déjà été interrogé pour ce titre (même s'il n'y a rien trouvé).
+    public boolean isTmdbFetched() {
+    	return tmdbFetchedAt != null;
+    }
 
     public void applyTmdb(String synopsis, String posterUrl, String country) {
     	this.synopsis = synopsis;

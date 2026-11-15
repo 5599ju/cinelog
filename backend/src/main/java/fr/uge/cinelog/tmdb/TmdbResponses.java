@@ -19,7 +19,14 @@ public final class TmdbResponses {
 	public record FindResult(
 			@JsonProperty("movie_results") List<Result> movieResults,
 			@JsonProperty("tv_results") List<Result> tvResults,
-			@JsonProperty("person_results") List<PersonResult> personResults) {}
+			@JsonProperty("person_results") List<PersonResult> personResults) {
+		// Champ absent du JSON -> null : on le remplace par une liste vide, et on copie les autres.
+		public FindResult {
+			movieResults = copyOrEmpty(movieResults);
+			tvResults = copyOrEmpty(tvResults);
+			personResults = copyOrEmpty(personResults);
+		}
+	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Result(long id) {}
@@ -33,7 +40,15 @@ public final class TmdbResponses {
 			long id,
 			String overview,
 			@JsonProperty("poster_path") String posterPath,
-			@JsonProperty("production_countries") List<Country> productionCountries) {}
+			@JsonProperty("production_countries") List<Country> productionCountries) {
+		public Details {
+			productionCountries = copyOrEmpty(productionCountries);
+		}
+	}
+
+	private static <T> List<T> copyOrEmpty(List<T> list) {
+		return list == null ? List.of() : List.copyOf(list);
+	}
 
 	// Nom anglais du pays, quelle que soit la langue demandée (même format que le CSV TMDb).
 	@JsonIgnoreProperties(ignoreUnknown = true)

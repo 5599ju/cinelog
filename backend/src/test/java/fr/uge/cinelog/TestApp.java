@@ -18,7 +18,8 @@ public final class TestApp implements AutoCloseable {
                 "--spring.datasource.username=sa",
                 "--spring.datasource.password=",
                 "--spring.jpa.hibernate.ddl-auto=create-drop",//cree bd au demarrage et supprime à l'arret
-                "--server.port=0");//port au hasard
+                "--server.port=0",//port au hasard
+                "--cinelog.startup.complete-data=false");//pas de complétion TMDb/embeddings au démarrage
     }
     //demande class que spring creer automatiquement comme les fichier class repo
     public <T> T bean(Class<T> type) {

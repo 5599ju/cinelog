@@ -22,7 +22,7 @@ import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 
 // Tests sur la vraie base H2 : @Transactional annule tout à la fin de chaque test.
 // L'application doit être arrêtée.
-@SpringBootTest
+@SpringBootTest(properties = "cinelog.startup.complete-data=false")
 @Transactional
 class WatchlistServiceTest {
 	private static final long MATRIX = 133093;

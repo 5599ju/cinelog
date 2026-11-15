@@ -41,7 +41,7 @@ public class TmdbService {
 	@Transactional
 	public void enrich(long titleId) {
 		var title = titleRepository.findById(titleId).orElseThrow();
-		if (title.getTmdbFetchedAt() != null) {
+		if (title.isTmdbFetched()) {
 			return;
 		}
 		try {
@@ -54,7 +54,7 @@ public class TmdbService {
 	private void apply(Title title) {
 		var found = client.findByImdbId(title.getImdbId());
 		var results = title.getType() == TitleType.MOVIE ? found.movieResults() : found.tvResults();
-		if (results == null || results.isEmpty()) {
+		if (results.isEmpty()) {
 			title.applyTmdb(null, null, null);
 			return;
 		}
@@ -78,8 +78,8 @@ public class TmdbService {
 		}
 		try {
 			var people = client.findByImdbId(person.getImdbId()).personResults();
-			if (people != null && !people.isEmpty()) {
-				client.imageUrl(people.getFirst().profilePath()).ifPresent(person::setPhotoUrl);
+			if (!people.isEmpty()) {
+				client.imageUrl(people.getFirst().profilePath()).ifPresent(person::applyTmdbPhoto);
 			}
 		} catch (RestClientException _) {
 			IO.println("TMDb indisponible");
@@ -87,7 +87,7 @@ public class TmdbService {
 	}
 
 	private static String countries(List<Country> countries) {
-		return countries == null || countries.isEmpty() ? null
+		return countries.isEmpty() ? null
 				: String.join(", ", countries.stream().map(Country::name).toList());
 	}
 

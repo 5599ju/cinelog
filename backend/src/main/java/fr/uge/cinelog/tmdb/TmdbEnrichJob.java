@@ -3,7 +3,6 @@ package fr.uge.cinelog.tmdb;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpHeaders;
@@ -26,35 +25,19 @@ public class TmdbEnrichJob {
 
 	private final TmdbService tmdb;
 	private final TitleRepository titleRepository;
-	private final AtomicBoolean running = new AtomicBoolean();
-
-	// running : tâche en cours ; remaining : titres encore jamais interrogés.
-	public record Status(boolean running, long remaining) {}
 
 	public TmdbEnrichJob(TmdbService tmdb, TitleRepository titleRepository) {
 		this.tmdb = tmdb;
 		this.titleRepository = titleRepository;
 	}
 
-	// Lance la tâche si elle ne tourne pas déjà.
-	public void start() {
-		if (!running.compareAndSet(false, true)) {
+	// Complète tous les titres restants. Bloquant : appelé par DataCompletion dans son propre thread.
+	public void run() {
+		if (!tmdb.isEnabled()) {
+			IO.println("TMDb : tmdb.api-token absent, complétion ignorée");
 			return;
 		}
-		Thread.ofVirtual().name("tmdb-enrich").start(() -> {
-			try {
-				run();
-			} finally {
-				running.set(false);
-			}
-		});
-	}
-
-	public Status status() {
-		return new Status(running.get(), titleRepository.countByTmdbFetchedAtIsNull());
-	}
-
-	private void run() {
+		IO.println("TMDb : " + titleRepository.countByTmdbFetchedAtIsNull() + " titres à compléter");
 		var done = 0;
 		try {
 			for (var ids = nextIds(); !ids.isEmpty(); ids = nextIds()) {
@@ -68,7 +51,7 @@ public class TmdbEnrichJob {
 			IO.println("TMDb : tous les titres sont complétés");
 		} catch (RestClientException e) {
 			IO.println("TMDb : arrêt après " + done + " titres (" + e.getMessage()
-					+ "), relancer avec POST /api/tmdb/enrich");
+					+ "), relancer l'application pour reprendre");
 		} catch (InterruptedException _) {
 			Thread.currentThread().interrupt();
 		}

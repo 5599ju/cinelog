@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import fr.uge.cinelog.title.TitleRepository;
 import fr.uge.cinelog.title.TitleSummaryDto;
-import fr.uge.cinelog.title.model.Genre;
 import fr.uge.cinelog.title.model.Title;
 
 // Textes donnés au modèle et recherche par le sens.
@@ -51,7 +50,7 @@ public class EmbeddingService {
 
 	// "title: The Matrix | text: Action, Sci-Fi. Set in the 22nd century..."
 	static String documentText(Title title) {
-		var genres = title.getGenres().stream().map(Genre::getName).sorted().collect(Collectors.joining(", "));
+		var genres = String.join(", ", title.genreNames());
 		var text = genres.isEmpty() ? title.getSynopsis() : genres + ". " + title.getSynopsis();
 		return "title: " + title.getTitle() + " | text: " + text;
 	}

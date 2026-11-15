@@ -1,8 +1,9 @@
 package fr.uge.cinelog.title.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,7 @@ class TitleTest {
 		var title = new Title();
 		assertNull(title.getSynopsis());
 		assertNull(title.getPosterUrl());
-		assertNull(title.getTmdbFetchedAt());
+		assertFalse(title.isTmdbFetched());
 	}
 
 	@Test
@@ -23,6 +24,6 @@ class TitleTest {
 		assertEquals("Un hacker découvre la Matrice", title.getSynopsis());
 		assertEquals("poster.jpg", title.getPosterUrl());
 		assertEquals("US", title.getCountry());
-		assertNotNull(title.getTmdbFetchedAt());
+		assertTrue(title.isTmdbFetched());
 	}
 }

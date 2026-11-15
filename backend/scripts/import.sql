@@ -2,7 +2,7 @@
 --   * fichiers IMDb : titres, notes, genres, acteurs et réalisateurs
 --   * dump CSV TMDb des films : synopsis, affiche et pays (en anglais)
 -- Le fichier CSV contient que les données TMDb pour les films, donc les séries
--- sont complétés ensuite par l'application via POST /api/tmdb/enrich
+-- sont complétées ensuite par l'application, au démarrage (DataCompletion)
 --
 -- Identifiants : la clé primaire est la partie numérique de l'identifiant
 -- IMDb (tt0133093 -> 133093) et l'identifiant d'origine est conservé dans
@@ -226,7 +226,7 @@ ALTER TABLE stg_episode_counts ADD PRIMARY KEY (tconst);
 -- 6. SYNOPSIS, AFFICHES ET PAYS DES FILMS (CSV TMDb)
 -- =====================================================================
 -- Absents des fichiers IMDb. Le CSV ne contient que des films : les séries
--- sont complétées ensuite par l'application (POST /api/tmdb/enrich).
+-- sont complétées ensuite par l'application, au démarrage (DataCompletion).
 -- Format CSV standard (virgule, guillemets), d'où les options par défaut.
 -- On ne garde que les titres retenus qui ont un synopsis ; si un imdb_id
 -- apparaît plusieurs fois, la ligne la plus votée sur TMDb.

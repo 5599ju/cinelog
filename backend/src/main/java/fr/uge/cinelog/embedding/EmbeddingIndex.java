@@ -1,5 +1,6 @@
 package fr.uge.cinelog.embedding;
 
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,7 @@ public class EmbeddingIndex {
 	}
 
 	public void put(long titleId, float[] vector) {
-		vectors.put(titleId, Objects.requireNonNull(vector));
+		vectors.put(titleId, Arrays.copyOf(vector, vector.length));
 	}
 
 	public Optional<float[]> vectorOf(long titleId) {
