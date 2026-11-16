@@ -13,7 +13,7 @@ import net.ladenthin.llama.parameters.ModelParameters;
 // EmbeddingGemma chargé par llama.cpp, à part de Qwen : un modèle en mode embedding ne génère pas de texte.
 @Component
 public final class LlamaCppEmbeddingEngine implements EmbeddingEngine, AutoCloseable {
-	// Contexte d'EmbeddingGemma : un synopsis (4000 caractères au plus) tient largement dedans.
+	// Contexte d'EmbeddingGemma : un synopsis (4000 caractères au plus)
 	private static final int CONTEXT_PER_SLOT = 2048;
 
 	private final LlamaModel model;

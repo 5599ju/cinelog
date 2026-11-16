@@ -4,14 +4,14 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Objects;
 
-// Opérations sur les vecteurs d'embedding. Tous les vecteurs manipulés sont de norme 1 :
+// Opérations sur les vecteurs d'embedding. Tous les vecteurs manipulés sont de norme 1
 // la similarité cosinus se réduit alors au produit scalaire.
 public final class Vectors {
 	private Vectors() {
 		throw new AssertionError("Classe utilitaire : pas d'instance");
 	}
 
-	// Garde les premières composantes puis remet la norme à 1 (troncature "Matryoshka").
+	// Garde les premières composantes puis remet la norme à 1 (troncature "Matryoshka")
 	public static float[] truncate(float[] vector, int dimensions) {
 		Objects.requireNonNull(vector);
 		if (dimensions < 1 || dimensions > vector.length) {
@@ -32,7 +32,7 @@ public final class Vectors {
 		return result;
 	}
 
-	// Similarité cosinus de deux vecteurs de norme 1 : de -1 (opposés) à 1 (identiques).
+	// Similarité cosinus de deux vecteurs de norme 1 : de -1 (opposés) à 1 (directions identiques)
 	public static double dot(float[] a, float[] b) {
 		if (a.length != b.length) {
 			throw new IllegalArgumentException("tailles differentes : " + a.length + " et " + b.length);
@@ -44,7 +44,7 @@ public final class Vectors {
 		return sum;
 	}
 
-	// Stockage en base : 4 octets par composante (float32, little-endian).
+	// Stockage en base : 4 octets par composante (float32, little-endian)
 	public static byte[] toBytes(float[] vector) {
 		var buffer = ByteBuffer.allocate(vector.length * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
 		buffer.asFloatBuffer().put(vector);

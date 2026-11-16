@@ -1,81 +1,76 @@
 package fr.uge.cinelog.embedding;
 
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
-// Tous les vecteurs des titres en mémoire, pour comparer une recherche à tout le catalogue
-// sans relire la base. Recherche exhaustive : un produit scalaire par titre (190 000 titres en
-// 512 dimensions, environ 100 millions de multiplications, quelques dizaines de millisecondes),
-// assez rapide pour ne pas avoir besoin d'un index approximatif.
+// Tous les vecteurs des titres en mémoire, pour comparer une recherche à tout le catalogue sans relire la base.
+// Recherche exhaustive : un produit scalaire par titre, quelques dizaines de millisecondes pour 190 000 titres.
+// Thread-safe : la tâche de fond ajoute des vecteurs pendant que des recherches lisent l'index.
+// Chaque tableau est copié à l'entrée et n'est plus jamais modifié ensuite.
 @Component
-public class EmbeddingIndex {
-	private static final int LOAD_BATCH = 10_000;
-
-	// Titre trouvé et sa similarité avec la recherche.
+public final class EmbeddingIndex {
+	// Titre trouvé et sa similarité avec la recherche
 	public record Match(long titleId, double score) {}
 
-	private final TitleEmbeddingRepository repository;
-	// La tâche de fond ajoute des vecteurs pendant que des recherches lisent l'index.
-	private final Map<Long, float[]> vectors = new ConcurrentHashMap<>();
+	private final int dimensions;
+	private final Map<Long, float[]> vectors;
 
-	public EmbeddingIndex(TitleEmbeddingRepository repository) {
-		this.repository = repository;
-	}
-
-	// Chargé une fois l'application démarrée.
-	@EventListener(ApplicationReadyEvent.class)
-	public void load() {
-		var start = System.nanoTime();
-		var lastId = 0L;
-		for (var batch = repository.findByTitleIdGreaterThanOrderByTitleId(lastId, Limit.of(LOAD_BATCH));
-				!batch.isEmpty();
-				batch = repository.findByTitleIdGreaterThanOrderByTitleId(lastId, Limit.of(LOAD_BATCH))) {
-			for (var e : batch) {
-				vectors.put(e.getTitleId(), e.getVector());
-			}
-			lastId = batch.getLast().getTitleId();
-		}
-		IO.println("Embeddings : " + vectors.size() + " titres charges en "
-				+ (System.nanoTime() - start) / 1_000_000 + " ms");
+	public EmbeddingIndex(EmbeddingProperties properties) {
+		this.dimensions = properties.dimensions();
+		this.vectors = new ConcurrentHashMap<>();
 	}
 
 	public void put(long titleId, float[] vector) {
-		vectors.put(titleId, Arrays.copyOf(vector, vector.length));
-	}
-
-	public Optional<float[]> vectorOf(long titleId) {
-		return Optional.ofNullable(vectors.get(titleId));
+		checkDimensions(vector);
+		vectors.put(titleId, vector.clone());
 	}
 
 	public int size() {
 		return vectors.size();
 	}
 
-	// Les max titres les plus proches du vecteur, du plus proche au moins proche.
+	// Les max titres les plus proches du vecteur, du plus proche au moins proche
 	public List<Match> nearest(float[] query, int max) {
-		Objects.requireNonNull(query);
+		checkDimensions(query);
 		if (max < 1) {
-			throw new IllegalArgumentException("max doit etre >= 1");
+			throw new IllegalArgumentException("max doit être >= 1 : " + max);
 		}
-		// Tas des max meilleurs : le moins bon en tête, remplacé dès qu'on trouve mieux.
-		var best = new PriorityQueue<Match>(max + 1, Comparator.comparingDouble(Match::score));
+		// Tas des max meilleurs, le moins bon en tête : un titre n'y entre que s'il fait mieux
+		var best = new PriorityQueue<Match>(max, Comparator.comparingDouble(Match::score));
 		vectors.forEach((titleId, vector) -> {
-			best.add(new Match(titleId, Vectors.dot(query, vector)));
-			if (best.size() > max) {
+			var score = Vectors.dot(query, vector);
+			if (best.size() < max) {
+				best.add(new Match(titleId, score));
+			} else if (score > best.peek().score()) {
 				best.poll();
+				best.add(new Match(titleId, score));
 			}
 		});
 		return best.stream().sorted(Comparator.comparingDouble(Match::score).reversed()).toList();
+	}
+
+	// Les max titres les plus proches d'un titre de l'index, sans lui-même (vide s'il n'a pas de vecteur)
+	public List<Match> similarTo(long titleId, int max) {
+		var vector = vectors.get(titleId);
+		if (vector == null) {
+			return List.of();
+		}
+		return nearest(vector, max + 1).stream()
+				.filter(match -> match.titleId() != titleId)
+				.limit(max)
+				.toList();
+	}
+
+	private void checkDimensions(float[] vector) {
+		Objects.requireNonNull(vector);
+		if (vector.length != dimensions) {
+			throw new IllegalArgumentException("vecteur de taille " + vector.length + " au lieu de " + dimensions);
+		}
 	}
 }

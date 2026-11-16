@@ -2,54 +2,84 @@ package fr.uge.cinelog.embedding;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-// L'index sans base : load() n'est pas appelé, le dépôt n'est donc pas utilisé.
+// L'index seul, sans base ni modèle : des vecteurs de 128 composantes dont seules les deux premières varient.
 class EmbeddingIndexTest {
+	private static final int DIMENSIONS = 128;
+
 	private EmbeddingIndex index;
+
+	private static float[] vector(float x, float y) {
+		var vector = new float[DIMENSIONS];
+		vector[0] = x;
+		vector[1] = y;
+		return Vectors.truncate(vector, DIMENSIONS);
+	}
+
+	private static List<Long> ids(List<EmbeddingIndex.Match> matches) {
+		return matches.stream().map(EmbeddingIndex.Match::titleId).toList();
+	}
 
 	@BeforeEach
 	void fill() {
-		index = new EmbeddingIndex(null);
-		index.put(1, Vectors.truncate(new float[] { 1, 0 }, 2));
-		index.put(2, Vectors.truncate(new float[] { 1, 1 }, 2));
-		index.put(3, Vectors.truncate(new float[] { 0, 1 }, 2));
-		index.put(4, Vectors.truncate(new float[] { -1, 0 }, 2));
+		index = new EmbeddingIndex(new EmbeddingProperties(Path.of("model.gguf"), 1, DIMENSIONS));
+		index.put(1, vector(1, 0));
+		index.put(2, vector(1, 1));
+		index.put(3, vector(0, 1));
+		index.put(4, vector(-1, 0));
 	}
 
 	@Test
-	void nearestAreSortedByScore() {
-		var ids = index.nearest(new float[] { 1, 0 }, 3).stream().map(EmbeddingIndex.Match::titleId).toList();
-		assertEquals(List.of(1L, 2L, 3L), ids);
+	void shouldSortNearestByScore() {
+		assertEquals(List.of(1L, 2L, 3L), ids(index.nearest(vector(1, 0), 3)));
 	}
 
 	@Test
-	void nearestReturnsAtMostWhatExists() {
-		assertEquals(4, index.nearest(new float[] { 1, 0 }, 10).size());
+	void shouldReturnAtMostWhatExists() {
+		assertEquals(4, index.nearest(vector(1, 0), 10).size());
 	}
 
 	@Test
-	void putCopiesTheVector() {
-		var vector = Vectors.truncate(new float[] { 0, -1 }, 2);
+	void shouldCopyTheVectorGivenToPut() {
+		var vector = vector(0, -1);
 		index.put(5, vector);
-		vector[1] = 1; // modifier le tableau après coup ne doit pas changer l'index
-		assertEquals(5L, index.nearest(new float[] { 0, -1 }, 1).getFirst().titleId());
+		vector[1] = 1;
+		assertEquals(5L, index.nearest(vector(0, -1), 1).getFirst().titleId());
 	}
 
 	@Test
-	void putReplacesTheVector() {
-		index.put(4, Vectors.truncate(new float[] { 1, 0 }, 2));
+	void shouldReplaceTheVectorOfTheSameTitle() {
+		index.put(4, vector(1, 0));
 		assertEquals(4, index.size());
-		assertEquals(1, index.nearest(new float[] { 1, 0 }, 2).get(1).score(), 1e-6);
+		assertEquals(1, index.nearest(vector(1, 0), 2).get(1).score(), 1e-6);
 	}
 
 	@Test
-	void invalidArgumentsAreRejected() {
-		assertThrows(IllegalArgumentException.class, () -> index.nearest(new float[] { 1, 0 }, 0));
+	void shouldSimilarToExcludeTheTitleItself() {
+		assertEquals(List.of(2L, 3L), ids(index.similarTo(1, 2)));
+	}
+
+	@Test
+	void shouldSimilarToBeEmptyForATitleWithoutVector() {
+		assertTrue(index.similarTo(42, 3).isEmpty());
+	}
+
+	@Test
+	void shouldRejectAVectorOfTheWrongSize() {
+		assertThrows(IllegalArgumentException.class, () -> index.put(5, new float[] { 1, 0 }));
+		assertThrows(IllegalArgumentException.class, () -> index.nearest(new float[] { 1, 0 }, 1));
+	}
+
+	@Test
+	void shouldRejectInvalidArguments() {
+		assertThrows(IllegalArgumentException.class, () -> index.nearest(vector(1, 0), 0));
 		assertThrows(NullPointerException.class, () -> index.nearest(null, 1));
 		assertThrows(NullPointerException.class, () -> index.put(5, null));
 	}

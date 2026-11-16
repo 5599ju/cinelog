@@ -1,13 +1,11 @@
 package fr.uge.cinelog.tmdb;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClientException;
 
-import fr.uge.cinelog.person.model.Person;
 import fr.uge.cinelog.title.TitleRepository;
 import fr.uge.cinelog.title.model.Title;
 import fr.uge.cinelog.title.model.TitleType;
@@ -26,9 +24,9 @@ public class TmdbService {
 	private final TitleRepository titleRepository;
 
 	public TmdbService(TmdbClient client, TmdbProperties properties, TitleRepository titleRepository) {
-		this.client = client;
-		this.properties = properties;
-		this.titleRepository = titleRepository;
+		this.client = Objects.requireNonNull(client);
+		this.properties = Objects.requireNonNull(properties);
+		this.titleRepository = Objects.requireNonNull(titleRepository);
 	}
 
 	public boolean isEnabled() {
@@ -38,7 +36,6 @@ public class TmdbService {
 	// Interroge TMDb pour ce titre s'il ne l'a jamais été (appelé par TmdbEnrichJob).
 	// Les erreurs HTTP remontent à l'appelant, sauf un titre inconnu de TMDb :
 	// il est enregistré sans données pour ne pas être redemandé.
-	@Transactional
 	public void enrich(long titleId) {
 		var title = titleRepository.findById(titleId).orElseThrow();
 		if (title.isTmdbFetched()) {
@@ -49,6 +46,7 @@ public class TmdbService {
 		} catch (HttpClientErrorException.NotFound _) {
 			title.applyTmdb(null, null, null);
 		}
+		titleRepository.save(title);
 	}
 
 	private void apply(Title title) {
@@ -69,21 +67,6 @@ public class TmdbService {
 		return type == TitleType.MOVIE
 				? client.movieDetails(result.id(), properties.language())
 				: client.tvDetails(result.id(), properties.language());
-	}
-
-	// Seules les photos des personnes sont encore récupérées à la volée.
-	public void enrichIfNeeded(Person person) {
-		if (!isEnabled() || person.getPhotoUrl() != null) {
-			return;
-		}
-		try {
-			var people = client.findByImdbId(person.getImdbId()).personResults();
-			if (!people.isEmpty()) {
-				client.imageUrl(people.getFirst().profilePath()).ifPresent(person::applyTmdbPhoto);
-			}
-		} catch (RestClientException _) {
-			IO.println("TMDb indisponible");
-		}
 	}
 
 	private static String countries(List<Country> countries) {

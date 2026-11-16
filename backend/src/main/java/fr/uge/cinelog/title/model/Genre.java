@@ -7,9 +7,10 @@ import jakarta.persistence.Id;
 public class Genre {
 	@Id
 	private Long id;
-    private String name;
+	private String name;
 
+	Genre() {}
 
-    // Lu seulement par Title (même package).
-    String getName() { return name; }
+	// Lu seulement par Title (même package).
+	String getName() { return name; }
 }

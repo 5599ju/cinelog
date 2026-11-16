@@ -24,7 +24,7 @@ public final class DataCompletion {
 	}
 
 	@EventListener(ApplicationReadyEvent.class)
-	public void start() {
+	void start() {
 		Thread.ofVirtual().name("data-completion").start(() -> {
 			tmdbJob.run();
 			embeddingJob.run();

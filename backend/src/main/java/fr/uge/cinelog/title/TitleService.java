@@ -1,17 +1,22 @@
 package fr.uge.cinelog.title;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.springframework.data.domain.Limit;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 // Transactional(readOnly = true): transaction en lecture seule pour éviter le dirty checking
 @Service
 @Transactional(readOnly = true)
 public class TitleService {
+	private static final int MIN_SEARCH_LENGTH = 2;
+	private static final int MAX_SEARCH_RESULTS = 20;
 
 	public record Candidates(boolean exact, List<TitleSummaryDto> titles) {
 		public Candidates {
@@ -22,7 +27,7 @@ public class TitleService {
 	private final TitleRepository titleRepository;
 
 	public TitleService(TitleRepository titleRepository) {
-		this.titleRepository = titleRepository;
+		this.titleRepository = Objects.requireNonNull(titleRepository);
 	}
 
 	public Optional<TitleDto> findById(long id) {
@@ -43,7 +48,7 @@ public class TitleService {
 		var exact = titleRepository.findByTitleIgnoreCaseOrderByImdbVotesDesc(text, Limit.of(max)).stream()
 				.map(TitleSummaryDto::from)
 				.toList();
-		var approx = search(text, max);
+		var approx = containing(text, max);
 		if (exact.isEmpty()) {
 			return new Candidates(false, approx);
 		}
@@ -54,12 +59,25 @@ public class TitleService {
 		return new Candidates(true, both);
 	}
 
-	public List<TitleSummaryDto> search(String text, int max) {
-		return titleRepository.findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(text.strip(), Limit.of(max))
-				.stream().map(TitleSummaryDto::from).toList();
+	// Titres contenant le texte, les plus votés d'abord (barre de recherche).
+	public List<TitleSummaryDto> search(String text) {
+		Objects.requireNonNull(text);
+		if (text.strip().length() < MIN_SEARCH_LENGTH) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"La recherche doit faire au moins " + MIN_SEARCH_LENGTH + " caractères");
+		}
+		return containing(text, MAX_SEARCH_RESULTS);
 	}
 
-	public List<TitleDto> findByPerson(long personId) {
-		return titleRepository.findDistinctByCredits_Person_Id(personId).stream().map(TitleDto::from).toList();
+	// Version légère (TitleSummaryDto) : une liste, pas besoin des castings de chaque titre
+	public List<TitleSummaryDto> findByPerson(long personId) {
+		return titleRepository.findDistinctByCredits_Person_IdOrderByImdbVotesDesc(personId).stream()
+				.map(TitleSummaryDto::from)
+				.toList();
+	}
+
+	private List<TitleSummaryDto> containing(String text, int max) {
+		return titleRepository.findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(text.strip(), Limit.of(max))
+				.stream().map(TitleSummaryDto::from).toList();
 	}
 }

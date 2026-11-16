@@ -11,24 +11,24 @@ import fr.uge.cinelog.embedding.Vectors;
 
 @Entity
 @Table(name = "title_embedding")
-public class TitleEmbedding {
+public class Embedding {
 	@Id
 	private Long titleId;
 	@Column(nullable = false)
 	private byte[] embedding;
 
-	TitleEmbedding() {}
+	Embedding() {}
 
-	public TitleEmbedding(long titleId, float[] vector) {
+	public Embedding(long titleId, float[] vector) {
 		this.titleId = titleId;
 		this.embedding = Vectors.toBytes(Objects.requireNonNull(vector));
 	}
 
 	public long getTitleId() {
-		return titleId; 
+		return titleId;
 	}
 
-	public float[] getVector() { 
-		return Vectors.fromBytes(embedding); 
+	public float[] getVector() {
+		return Vectors.fromBytes(embedding);
 	}
 }

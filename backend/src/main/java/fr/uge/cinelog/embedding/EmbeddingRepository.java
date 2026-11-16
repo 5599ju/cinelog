@@ -6,14 +6,14 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-import fr.uge.cinelog.embedding.model.TitleEmbedding;
+import fr.uge.cinelog.embedding.model.Embedding;
 
-public interface TitleEmbeddingRepository extends JpaRepository<TitleEmbedding, Long> {
+public interface EmbeddingRepository extends JpaRepository<Embedding, Long> {
 	String WITHOUT_EMBEDDING = """
 		from Title t where t.synopsis is not null
 		and not exists (
 			select 1
-			from TitleEmbedding e
+			from Embedding e
 			where e.titleId = t.id
 		)""";
 
@@ -25,5 +25,5 @@ public interface TitleEmbeddingRepository extends JpaRepository<TitleEmbedding, 
 	long countTitlesWithoutEmbedding();
 
 	// Lecture par paquets dans l'ordre des identifiants
-	List<TitleEmbedding> findByTitleIdGreaterThanOrderByTitleId(long titleId, Limit limit);
+	List<Embedding> findByTitleIdGreaterThanOrderByTitleId(long titleId, Limit limit);
 }

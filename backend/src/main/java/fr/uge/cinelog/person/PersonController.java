@@ -1,6 +1,7 @@
 package fr.uge.cinelog.person;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import fr.uge.cinelog.title.TitleDto;
 import fr.uge.cinelog.title.TitleService;
+import fr.uge.cinelog.title.TitleSummaryDto;
 
 @RestController
 @RequestMapping("/api/persons")
@@ -19,8 +20,8 @@ public class PersonController {
 	private final TitleService titleService;
 
 	public PersonController(PersonService personService, TitleService titleService) {
-		this.personService = personService;
-		this.titleService = titleService;
+		this.personService = Objects.requireNonNull(personService);
+		this.titleService = Objects.requireNonNull(titleService);
 	}
 
 	// GET /api/persons/634240
@@ -29,15 +30,15 @@ public class PersonController {
 		return ResponseEntity.of(personService.findById(id));
 	}
 
-	// GET /api/persons?name=Christopher Nolan
+	// GET /api/persons?name=christopher+nolan
 	@GetMapping
 	public List<PersonDto> byName(@RequestParam String name) {
 		return personService.findByName(name);
 	}
 
-	// GET /api/persons/634240/titles
+	// GET /api/persons/634240/titles : titres auxquels la personne a participé, les plus votés d'abord
 	@GetMapping("/{id}/titles")
-	public List<TitleDto> titles(@PathVariable long id) {
+	public List<TitleSummaryDto> titles(@PathVariable long id) {
 		return titleService.findByPerson(id);
 	}
 }

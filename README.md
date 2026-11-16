@@ -62,7 +62,6 @@ Elle est remplie en deux temps : l'import SQL, puis l'application au démarrage.
    * **données TMDb des films** (`TMDB_all_movies.csv`) : le synopsis (en anglais), l'affiche et les pays d'environ 97 % des films, sans appel à l'API TMDb. Le fichier .csv contient seulement les données des films et non pas des séries.
 2. **API TMDb** : l'application complète ce que IMDb et le CSV ne fournissent pas, en anglais (`tmdb.language=en-US`) :
    * **titres restants** (les séries et les films absents du CSV, environ 46 000) : au démarrage, une tâche de fond les complète tous dans la base, un à un, les plus votés d'abord. Elle n'envoie jamais d'appels simultanés et fait une pause si TMDb renvoie une erreur 429 (limite d'environ 50 requêtes/s par IP).
-   * **photos des personnes** : récupérées la première fois qu'une personne est consultée (`tmdb.enrich-on-read=true`).
 3. **Embeddings** : une fois TMDb terminé, la même tâche de fond calcule, avec le modèle EmbeddingGemma (`backend/models/`), le vecteur de chaque titre qui a un synopsis et n'en a pas encore (table `title_embedding`). Le texte vectorisé est le titre, les genres et le synopsis. Un titre qui échoue (par exemple un texte trop long pour le modèle) est ignoré sans bloquer les autres.
 
 Les deux tâches reprennent là où elles s'étaient arrêtées : après une coupure, il suffit de relancer l'application. Leur avancement s'affiche dans la console. `cinelog.startup.complete-data=false` les désactive. Les vecteurs servent à la recherche par le sens (`GET /api/embeddings/search?q=...`).
@@ -120,11 +119,10 @@ Remarque: Les identifiants sont la partie numérique des identifiants IMDb. Par 
 
 ```bash
 curl http://localhost:8080/api/titles/133093                  # un titre
-curl "http://localhost:8080/api/titles?title=the%20matrix"    # recherche par titre exact, sans tenir compte de la casse
 curl "http://localhost:8080/api/titles/search?q=matrix"       # titres contenant le texte, 20 au plus, les plus votés d'abord
 curl http://localhost:8080/api/persons/634240                 # une personne
-curl "http://localhost:8080/api/persons?name=christopher%20nolan"
-curl http://localhost:8080/api/persons/634240/titles          # titres d'une personne
+curl "http://localhost:8080/api/persons?name=christopher+nolan"
+curl http://localhost:8080/api/persons/634240/titles          # titres d'une personne, les plus votés d'abord
 curl -G http://localhost:8080/api/embeddings/search --data-urlencode "q=a hacker discovers reality is a simulation"  # recherche par le sens, 10 titres
 ```
 

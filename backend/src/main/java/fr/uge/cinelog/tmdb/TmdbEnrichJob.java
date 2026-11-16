@@ -2,8 +2,11 @@ package fr.uge.cinelog.tmdb;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
@@ -19,7 +22,8 @@ import fr.uge.cinelog.title.model.Title;
 // Chaque titre est enregistré dans sa propre transaction : un arrêt ne perd rien et une relance
 // reprend là où la tâche s'était arrêtée (tmdb_fetched_at NULL).
 @Component
-public class TmdbEnrichJob {
+public final class TmdbEnrichJob {
+	private static final Logger LOGGER = LoggerFactory.getLogger(TmdbEnrichJob.class);
 	private static final int BATCH = 100;
 	private static final Duration DEFAULT_WAIT = Duration.ofSeconds(10);
 
@@ -27,17 +31,17 @@ public class TmdbEnrichJob {
 	private final TitleRepository titleRepository;
 
 	public TmdbEnrichJob(TmdbService tmdb, TitleRepository titleRepository) {
-		this.tmdb = tmdb;
-		this.titleRepository = titleRepository;
+		this.tmdb = Objects.requireNonNull(tmdb);
+		this.titleRepository = Objects.requireNonNull(titleRepository);
 	}
 
 	// Complète tous les titres restants. Bloquant : appelé par DataCompletion dans son propre thread.
 	public void run() {
 		if (!tmdb.isEnabled()) {
-			IO.println("TMDb : tmdb.api-token absent, complétion ignorée");
+			LOGGER.warn("TMDb : tmdb.api-token absent, complétion ignorée");
 			return;
 		}
-		IO.println("TMDb : " + titleRepository.countByTmdbFetchedAtIsNull() + " titres à compléter");
+		LOGGER.info("TMDb : {} titres à compléter", titleRepository.countByTmdbFetchedAtIsNull());
 		var done = 0;
 		try {
 			for (var ids = nextIds(); !ids.isEmpty(); ids = nextIds()) {
@@ -45,13 +49,11 @@ public class TmdbEnrichJob {
 					enrichWithRetry(id);
 				}
 				done += ids.size();
-				IO.println("TMDb : " + done + " titres complétés, "
-						+ titleRepository.countByTmdbFetchedAtIsNull() + " restants");
+				LOGGER.info("TMDb : {} titres complétés, {} restants", done, titleRepository.countByTmdbFetchedAtIsNull());
 			}
-			IO.println("TMDb : tous les titres sont complétés");
+			LOGGER.info("TMDb : tous les titres sont complétés");
 		} catch (RestClientException e) {
-			IO.println("TMDb : arrêt après " + done + " titres (" + e.getMessage()
-					+ "), relancer l'application pour reprendre");
+			LOGGER.error("TMDb : arrêt après {} titres ({}), relancer l'application pour reprendre", done, e.getMessage());
 		} catch (InterruptedException _) {
 			Thread.currentThread().interrupt();
 		}
@@ -70,7 +72,7 @@ public class TmdbEnrichJob {
 				return;
 			} catch (HttpClientErrorException.TooManyRequests e) {
 				var wait = retryAfter(e);
-				IO.println("TMDb : limite atteinte, pause de " + wait.toSeconds() + " s");
+				LOGGER.warn("TMDb : limite atteinte, pause de {} s", wait.toSeconds());
 				Thread.sleep(wait);
 			}
 		}

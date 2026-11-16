@@ -1,5 +1,6 @@
 package fr.uge.cinelog.tmdb;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.http.HttpHeaders;
@@ -11,19 +12,19 @@ import fr.uge.cinelog.tmdb.TmdbResponses.FindResult;
 
 // Appels HTTP à l'API TMDb v3.
 @Component
-public class TmdbClient {
+public final class TmdbClient {
 	private final TmdbProperties properties;
 	private final RestClient restClient;
 
 	public TmdbClient(TmdbProperties properties) {
-		this.properties = properties;
+		this.properties = Objects.requireNonNull(properties);
 		this.restClient = RestClient.builder()
 				.baseUrl(properties.baseUrl())
 				.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiToken())
 				.build();
 	}
 
-	// Retrouve un titre ou une personne TMDb à partir de son identifiant IMDb (tt... ou nm...).
+	// Retrouve un titre TMDb à partir de son identifiant IMDb (tt...).
 	public FindResult findByImdbId(String imdbId) {
 		return restClient.get()
 				.uri("/find/{id}?external_source=imdb_id", imdbId)
@@ -43,7 +44,7 @@ public class TmdbClient {
 		return restClient.get().uri(uri, tmdbId, language).retrieve().body(Details.class);
 	}
 
-	// poster_path / profile_path ("/abc.jpg") -> URL complète, ou vide si TMDb n'a pas d'image.
+	// poster_path ("/abc.jpg") -> URL complète, ou vide si TMDb n'a pas d'image.
 	public Optional<String> imageUrl(String path) {
 		return Optional.ofNullable(path).filter(p -> !p.isBlank()).map(p -> properties.imageBaseUrl() + p);
 	}

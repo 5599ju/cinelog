@@ -18,21 +18,16 @@ public final class TmdbResponses {
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record FindResult(
 			@JsonProperty("movie_results") List<Result> movieResults,
-			@JsonProperty("tv_results") List<Result> tvResults,
-			@JsonProperty("person_results") List<PersonResult> personResults) {
+			@JsonProperty("tv_results") List<Result> tvResults) {
 		// Champ absent du JSON -> null : on le remplace par une liste vide, et on copie les autres.
 		public FindResult {
 			movieResults = copyOrEmpty(movieResults);
 			tvResults = copyOrEmpty(tvResults);
-			personResults = copyOrEmpty(personResults);
 		}
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Result(long id) {}
-
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record PersonResult(long id, @JsonProperty("profile_path") String profilePath) {}
 
 	// GET /3/movie/{id} et GET /3/tv/{id} : mêmes noms pour les champs utilisés.
 	@JsonIgnoreProperties(ignoreUnknown = true)

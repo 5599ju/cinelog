@@ -1,12 +1,11 @@
 -- Création et remplissage de la base H2 de CineLog :
---   * fichiers IMDb : titres, notes, genres, acteurs et réalisateurs
---   * dump CSV TMDb des films : synopsis, affiche et pays (en anglais)
--- Le fichier CSV contient que les données TMDb pour les films, donc les séries
--- sont complétées ensuite par l'application, au démarrage (DataCompletion)
+--   - fichiers IMDb : titres, notes, genres, acteurs et réalisateurs
+--   - CSV sur les données TMDb des films : synopsis, affiche et pays (en anglais)
+-- Les données TMDb des séries sont complétées ensuite par l'application, au démarrage (DataCompletion)
 --
 -- Identifiants : la clé primaire est la partie numérique de l'identifiant
 -- IMDb (tt0133093 -> 133093) et l'identifiant d'origine est conservé dans
--- la colonne imdb_id.
+-- la colonne imdb_id
 
 
 -- =====================================================================
@@ -18,7 +17,7 @@
 SET @OPT = 'charset=UTF-8 fieldSeparator=' || CHAR(9) || ' fieldDelimiter= escape=';
 SET @DIR = '../data/';
 
--- Dump TMDb des films (CSV standard, contrairement aux TSV d'IMDb)
+-- Dump TMDb des films
 SET @TMDB_CSV = @DIR || 'TMDB_all_movies.csv';
 
 -- Même préfixe que tmdb.image-base-url (application.properties)
@@ -66,9 +65,7 @@ CREATE TABLE IF NOT EXISTS title_genre (
 CREATE TABLE IF NOT EXISTS person (
     id          BIGINT PRIMARY KEY,
     imdb_id     VARCHAR(12)  NOT NULL UNIQUE,
-    name        VARCHAR(255) NOT NULL,
-    -- Absente des fichiers IMDb : NULL à l'import, remplie depuis TMDb.
-    photo_url   VARCHAR(500)
+    name        VARCHAR(255) NOT NULL
 );
 
 -- Le rôle est porté par le lien, pas par la personne : une même personne
@@ -85,6 +82,9 @@ CREATE TABLE IF NOT EXISTS title_person (
     FOREIGN KEY (person_id) REFERENCES person(id)
 );
 
+-- Recherche "titres d'une personne" (la clé primaire commence par title_id).
+CREATE INDEX IF NOT EXISTS idx_title_person_person ON title_person(person_id);
+
 -- Vecteur de similarité sémantique d'un titre, calculé par l'application.
 CREATE TABLE IF NOT EXISTS title_embedding (
     title_id  BIGINT PRIMARY KEY,
@@ -94,13 +94,9 @@ CREATE TABLE IF NOT EXISTS title_embedding (
     FOREIGN KEY (title_id) REFERENCES title(id)
 );
 
--- Recherches "titres d'un genre" et "titres d'une personne".
-CREATE INDEX IF NOT EXISTS idx_title_genre_genre   ON title_genre(genre_id);
-CREATE INDEX IF NOT EXISTS idx_title_person_person ON title_person(person_id);
-
 
 -- =====================================================================
--- 2. SCHÉMA : UTILISATEURS, WATCHLIST ET CHAT
+-- 2. SCHÉMA : UTILISATEURS ET WATCHLIST
 -- =====================================================================
 -- Tables créées vides : c'est l'application qui les remplit.
 -- Les identifiants sont générés par la base (IDENTITY).
@@ -159,7 +155,7 @@ CREATE TABLE IF NOT EXISTS chat_suggestion (
 
 
 -- =====================================================================
--- 3. NETTOYAGE DES TABLES TEMPORAIRES D'UN ESSAI PRÉCÉDENT
+-- 3. NETTOYAGE DES TABLES TEMPORAIRES 
 -- =====================================================================
 
 DROP TABLE IF EXISTS stg_ratings;
@@ -182,7 +178,7 @@ SELECT tconst,
        CAST(numVotes AS BIGINT)                AS votes
 FROM CSVREAD(@DIR || 'title.ratings.tsv', NULL, @OPT);
 
--- CREATE TABLE AS produit des colonnes nullables : NOT NULL avant la clé.
+-- CREATE TABLE AS produit des colonnes nullables : NOT NULL avant la clé
 ALTER TABLE stg_ratings ALTER COLUMN tconst SET NOT NULL;
 ALTER TABLE stg_ratings ADD PRIMARY KEY (tconst);
 
@@ -368,7 +364,6 @@ WHERE EXISTS (SELECT 1 FROM stg_people sp WHERE sp.nconst = n.nconst);
 ALTER TABLE stg_names ALTER COLUMN nconst SET NOT NULL;
 ALTER TABLE stg_names ADD PRIMARY KEY (nconst);
 
--- photo_url n'est pas listée : elle reste NULL.
 INSERT INTO person (id, imdb_id, name)
 SELECT CAST(SUBSTRING(nconst, 3) AS BIGINT), nconst, name
 FROM stg_names;

@@ -1,6 +1,7 @@
 package fr.uge.cinelog.title;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,13 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/titles")
 public class TitleController {
-	private static final int MIN_SEARCH_LENGTH = 2;
-	private static final int MAX_SEARCH_RESULTS = 20;
-
 	private final TitleService titleService;
 
 	public TitleController(TitleService titleService) {
-		this.titleService = titleService;
+		this.titleService = Objects.requireNonNull(titleService);
 	}
 
 	// GET /api/titles/133093
@@ -29,10 +27,7 @@ public class TitleController {
 
 	// GET /api/titles/search?q=matrix : titres contenant le texte, 20 au plus, les plus votés d'abord
 	@GetMapping("/search")
-	public ResponseEntity<List<TitleSummaryDto>> search(@RequestParam String q) {
-		if (q.strip().length() < MIN_SEARCH_LENGTH) {
-			return ResponseEntity.badRequest().build();
-		}
-		return ResponseEntity.ok(titleService.search(q, MAX_SEARCH_RESULTS));
+	public List<TitleSummaryDto> search(@RequestParam String q) {
+		return titleService.search(q);
 	}
 }

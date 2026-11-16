@@ -8,10 +8,4 @@ import fr.uge.cinelog.person.model.PersonRole;
 
 // Clé de title_person : (title_id, person_id, role)
 @Embeddable
-public record TitlePersonId(
-	Long titleId, 
-	Long personId, 	
-	@Enumerated(EnumType.STRING)
-	PersonRole role) {
-		
-	}
+public record TitlePersonId(Long titleId, Long personId, @Enumerated(EnumType.STRING) PersonRole role) {}

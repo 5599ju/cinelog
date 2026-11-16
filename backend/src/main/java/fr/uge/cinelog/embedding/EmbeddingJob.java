@@ -2,70 +2,90 @@ package fr.uge.cinelog.embedding;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
-import fr.uge.cinelog.embedding.model.TitleEmbedding;
+import fr.uge.cinelog.embedding.model.Embedding;
 
-// Calcule le vecteur des titres qui ont un synopsis mais pas encore de vecteur (lancé par DataCompletion).
+// Remplit l'index au démarrage, puis calcule le vecteur des titres qui ont un synopsis mais pas encore
+// de vecteur (lancé par DataCompletion).
 // Un seul thread : llama.cpp utilise déjà tous les cœurs pour un calcul (4 calculs en parallèle
 // ne vont que 20 % plus vite). Environ 150 à 180 ms par titre sur un processeur 8 cœurs.
 // Un titre en erreur (ex. texte trop long pour le modèle) est ignoré sans bloquer les autres.
-// Chaque lot est enregistré dès qu'il est calculé : une relance reprend là où on s'était arrêté,
-// et les séries complétées plus tard par TMDb seront prises à la relance suivante.
+// Chaque lot est enregistré dès qu'il est calculé : une relance reprend là où on s'était arrêté.
 @Component
-public class EmbeddingJob {
+public final class EmbeddingJob {
+	private static final Logger LOGGER = LoggerFactory.getLogger(EmbeddingJob.class);
 	private static final int BATCH = 100;
+	private static final int LOAD_BATCH = 10_000;
 
 	private final EmbeddingService service;
-	private final TitleEmbeddingRepository repository;
+	private final EmbeddingRepository repository;
 	private final EmbeddingIndex index;
 
-	public EmbeddingJob(EmbeddingService service, TitleEmbeddingRepository repository, EmbeddingIndex index) {
-		this.service = service;
-		this.repository = repository;
-		this.index = index;
+	public EmbeddingJob(EmbeddingService service, EmbeddingRepository repository, EmbeddingIndex index) {
+		this.service = Objects.requireNonNull(service);
+		this.repository = Objects.requireNonNull(repository);
+		this.index = Objects.requireNonNull(index);
+	}
+
+	// Lecture par paquets dans l'ordre des identifiants, pour ne pas charger toute la table d'un coup
+	@EventListener(ApplicationReadyEvent.class)
+	void loadIndex() {
+		var start = System.nanoTime();
+		var lastId = 0L;
+		for (var batch = repository.findByTitleIdGreaterThanOrderByTitleId(lastId, Limit.of(LOAD_BATCH));
+				!batch.isEmpty();
+				batch = repository.findByTitleIdGreaterThanOrderByTitleId(lastId, Limit.of(LOAD_BATCH))) {
+			batch.forEach(e -> index.put(e.getTitleId(), e.getVector()));
+			lastId = batch.getLast().getTitleId();
+		}
+		LOGGER.info("Embeddings : {} titres chargés en {} ms", index.size(), (System.nanoTime() - start) / 1_000_000);
 	}
 
 	// Calcule tous les vecteurs manquants. Bloquant : appelé par DataCompletion dans son propre thread.
 	public void run() {
-		IO.println("Embeddings : " + repository.countTitlesWithoutEmbedding() + " titres à calculer");
+		LOGGER.info("Embeddings : {} titres à calculer", repository.countTitlesWithoutEmbedding());
 		var done = 0;
 		var start = System.nanoTime();
-		// Titres impossibles à vectoriser : ils restent sans vecteur et sont ignorés jusqu'à la fin de la tâche.
+		// Titres sans vecteur après leur lot : ignorés jusqu'à la fin de la tâche, sinon ils reviendraient sans fin
 		var skipped = new HashSet<Long>();
 		try {
 			while (true) {
-				// Les titres ignorés reviennent en tête de la requête : on en demande d'autant plus.
+				// Au plus skipped.size() titres ignorés dans la réponse : il en reste toujours BATCH à traiter
 				var ids = repository.findTitleIdsWithoutEmbedding(Limit.of(BATCH + skipped.size()))
 						.stream().filter(id -> !skipped.contains(id)).toList();
 				if (ids.isEmpty()) {
 					break;
 				}
 				// Calcul hors transaction : un lot prend une quinzaine de secondes.
-				var embeddings = new ArrayList<TitleEmbedding>();
+				var embeddings = new ArrayList<Embedding>();
 				for (var document : service.documents(ids)) {
 					try {
-						embeddings.add(new TitleEmbedding(document.titleId(), service.vector(document.text())));
+						embeddings.add(new Embedding(document.titleId(), service.vector(document.text())));
 					} catch (RuntimeException e) {
-						// Ex. texte trop long pour le modèle : on passe au titre suivant.
-						skipped.add(document.titleId());
-						IO.println("Embeddings : titre " + document.titleId() + " ignore (" + e.getMessage() + ")");
+						LOGGER.warn("Embeddings : titre {} ignoré ({})", document.titleId(), e.getMessage());
 					}
 				}
 				repository.saveAll(embeddings);
 				embeddings.forEach(e -> index.put(e.getTitleId(), e.getVector()));
+				var computed = embeddings.stream().map(Embedding::getTitleId).collect(Collectors.toSet());
+				ids.stream().filter(id -> !computed.contains(id)).forEach(skipped::add);
 				done += embeddings.size();
-				IO.println("Embeddings : " + done + " titres calcules ("
-						+ (System.nanoTime() - start) / 1_000_000 / Math.max(done, 1) + " ms/titre, "
-						+ skipped.size() + " ignores)");
+				LOGGER.info("Embeddings : {} titres calculés ({} ms/titre, {} ignorés)",
+						done, (System.nanoTime() - start) / 1_000_000 / Math.max(done, 1), skipped.size());
 			}
-			IO.println("Embeddings : termine, " + done + " titres calcules, " + skipped.size() + " ignores");
+			LOGGER.info("Embeddings : terminé, {} titres calculés, {} ignorés", done, skipped.size());
 		} catch (RuntimeException e) {
 			// Erreur qui ne vient pas d'un titre (base, index...) : on s'arrête.
-			IO.println("Embeddings : arret apres " + done + " titres (" + e.getMessage()
-					+ "), relancer l'application pour reprendre");
+			LOGGER.error("Embeddings : arrêt après {} titres, relancer l'application pour reprendre", done, e);
 		}
 	}
 }

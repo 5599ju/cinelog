@@ -1,11 +1,14 @@
 package fr.uge.cinelog.embedding;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import fr.uge.cinelog.title.TitleRepository;
 import fr.uge.cinelog.title.TitleSummaryDto;
@@ -19,6 +22,10 @@ import fr.uge.cinelog.title.model.Title;
 @Service
 public class EmbeddingService {
 	private static final String QUERY_PREFIX = "task: search result | query: ";
+	private static final int MIN_QUERY_LENGTH = 3;
+	// Au-delà, le texte risque de dépasser le contexte du modèle (2048 tokens)
+	private static final int MAX_QUERY_LENGTH = 500;
+	private static final int MAX_RESULTS = 100;
 
 	// Texte à vectoriser pour un titre.
 	public record Document(long titleId, String text) {}
@@ -33,10 +40,10 @@ public class EmbeddingService {
 
 	public EmbeddingService(EmbeddingEngine engine, EmbeddingProperties properties, EmbeddingIndex index,
 			TitleRepository titleRepository) {
-		this.engine = engine;
-		this.properties = properties;
-		this.index = index;
-		this.titleRepository = titleRepository;
+		this.engine = Objects.requireNonNull(engine);
+		this.properties = Objects.requireNonNull(properties);
+		this.index = Objects.requireNonNull(index);
+		this.titleRepository = Objects.requireNonNull(titleRepository);
 	}
 
 	// Lit les titres dans une transaction (les genres sont chargés à la demande) et rend des
@@ -60,18 +67,23 @@ public class EmbeddingService {
 		return Vectors.truncate(engine.embed(text), properties.dimensions());
 	}
 
-	// Les max titres dont le synopsis est le plus proche de la recherche, en langage naturel.
+	// Les max titres (100 au plus) dont le synopsis est le plus proche de la recherche, en langage naturel.
 	public List<SemanticMatch> search(String query, int max) {
-		return toMatches(index.nearest(vector(QUERY_PREFIX + query.strip()), max));
+		Objects.requireNonNull(query);
+		var text = query.strip();
+		if (text.length() < MIN_QUERY_LENGTH || text.length() > MAX_QUERY_LENGTH) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"La recherche doit faire entre " + MIN_QUERY_LENGTH + " et " + MAX_QUERY_LENGTH + " caractères");
+		}
+		if (max < 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "max doit être >= 1");
+		}
+		return toMatches(index.nearest(vector(QUERY_PREFIX + text), Math.min(max, MAX_RESULTS)));
 	}
 
-public List<SemanticMatch> similar(long titleId, int max) {
-		return index.vectorOf(titleId)
-				.map(vector -> index.nearest(vector, max + 1).stream()
-						.filter(match -> match.titleId() != titleId)
-						.toList())
-				.map(this::toMatches)
-				.orElse(List.of());
+	// Les max titres les plus proches d'un titre, sans lui-même (vide s'il n'a pas encore de vecteur).
+	public List<SemanticMatch> similar(long titleId, int max) {
+		return toMatches(index.similarTo(titleId, max));
 	}
 
 	private List<SemanticMatch> toMatches(List<EmbeddingIndex.Match> matches) {
