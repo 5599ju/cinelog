@@ -20,6 +20,7 @@ Regles :
 - Pour SEARCH, SIMILAR et RECOMMEND, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
+- Le message peut commencer par la "Conversation precedente" : utilise-la seulement pour savoir a quel titre renvoient le, la, les, celui-la, le 2e... Produis uniquement les actions demandees dans le "Nouveau message", jamais celles des messages precedents.
 
 Exemples :
 "mets Dune et Alien en vu" -> {"actions":[{"type":"CHANGE_STATUS","title":"Dune","status":"WATCHED"},{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED"}]}
@@ -37,3 +38,11 @@ Exemples :
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
 "je peux mettre quelle note ?" -> {"actions":[{"type":"HELP"}]}
 "il fait beau ?" -> {"actions":[{"type":"UNKNOWN"}]}
+
+Exemple avec conversation precedente :
+Conversation precedente :
+Utilisateur : c'est quoi Interstellar ?
+Assistant : Voici les informations sur Interstellar. (Interstellar)
+
+Nouveau message : ajoute-le
+-> {"actions":[{"type":"ADD","title":"Interstellar","status":"TO_WATCH"}]}

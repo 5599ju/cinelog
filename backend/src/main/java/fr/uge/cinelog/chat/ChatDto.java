@@ -3,6 +3,7 @@ package fr.uge.cinelog.chat;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import fr.uge.cinelog.chat.model.ChatMessage;
 import fr.uge.cinelog.chat.model.ChatRole;
 
 // Records envoyes par l'API de l'historique. Classe conteneur : jamais instanciee.
@@ -17,6 +18,10 @@ public final class ChatDto {
             Objects.requireNonNull(role, "role");
             Objects.requireNonNull(content, "content");
             Objects.requireNonNull(createdAt, "createdAt");
+        }
+
+        public static MessageDto from(ChatMessage message) {
+            return new MessageDto(message.getId(), message.getRole(), message.getContent(), message.getCreatedAt());
         }
     }
 }

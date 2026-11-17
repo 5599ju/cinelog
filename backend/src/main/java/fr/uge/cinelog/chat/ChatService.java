@@ -60,8 +60,17 @@ public class ChatService {
                 .orElse(List.of())
                 .reversed()
                 .stream()
-                .map(message -> new MessageDto(message.getId(), message.getRole(), message.getContent(),
-                        message.getCreatedAt()))
+                .map(MessageDto::from)
+                .toList();
+    }
+
+    // Les max derniers messages de la conversation, dans l'ordre chronologique.
+    @Transactional(readOnly = true)
+    public List<MessageDto> recent(long conversationId, int max) {
+        return messageRepository.findByConversation_IdOrderByIdDesc(conversationId, Limit.of(max))
+                .reversed()
+                .stream()
+                .map(MessageDto::from)
                 .toList();
     }
 

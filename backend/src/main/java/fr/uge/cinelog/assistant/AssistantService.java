@@ -7,9 +7,11 @@ import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
 import fr.uge.cinelog.assistant.models.Unknown;
+import fr.uge.cinelog.chat.ChatDto.MessageDto;
 import fr.uge.cinelog.chat.ChatService;
 import fr.uge.cinelog.chat.model.ChatRole;
 import fr.uge.cinelog.llm.LlmEngine;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -21,10 +23,22 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 
 @Service
 public class AssistantService {
+    // Nombre de messages precedents donnes a Qwen comme contexte (3 echanges question / reponse).
+    private static final int CONTEXT_MESSAGES = 6;
+
+    // Ce qu'on relit d'une reponse enregistree en JSON pour le contexte : les phrases et les noms des titres.
+    // ignoreUnknown : les autres champs du JSON (synopsis, acteurs, watchlist...) sont ignores.
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record SavedAnswer(List<String> messages, List<Named> titles) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Named(String title) {}
+
     private final LlmEngine llm;
     private final JsonMapper mapper;
     private final AssistantActionService actionService;
@@ -47,8 +61,9 @@ public class AssistantService {
     public AssistantResponse ask(long userId, AssistantRequest request) {
         Objects.requireNonNull(request);
         var conversationId = chatService.open(userId);
+        var prompt = withContext(conversationId, request.message());   // avant d'enregistrer le nouveau message
         chatService.save(conversationId, ChatRole.USER, request.message());
-        var results = understand(request.message()).actions().stream()
+        var results = understand(prompt).actions().stream()
                 .map(action -> actionService.execute(userId, action))
                 .toList();
         return answer(conversationId, results);
@@ -84,9 +99,40 @@ public class AssistantService {
                 results.stream().flatMap(result -> result.watchlist().stream()).toList());
     }
         
-    // Envoie le message a Qwen avec la consigne et la grammaire, puis transforme le JSON en records
-    // (Jackson choisit le record grace au champ "type" et a @JsonSubTypes de AssistantAction).
-    // JSON illisible on envoi une seule action Unknown plutot qu'une erreur 500.
+
+    private String withContext(long conversationId, String message) {
+        var lines = chatService.recent(conversationId, CONTEXT_MESSAGES).stream()
+                .map(this::line)
+                .collect(Collectors.joining("\n"));
+        if (lines.isEmpty()) {
+            return message;
+        }
+        return "Conversation precedente :\n" + lines + "\n\nNouveau message : " + message;
+    }
+
+    private String line(MessageDto message) {
+        return switch (message.role()) {
+            case USER -> "Utilisateur : " + message.content();
+            case ASSISTANT -> "Assistant : " + summary(message.content());
+        };
+    }
+
+    // Reponse JSON enregistree -> "Titres similaires a Inception : (Tenet, Cypher, Limitless)".
+    // Les titres des fiches sont listes dans l'ordre pour que "le 2e" ait un sens.
+    // Les choix ne sont pas repris : apres un clic, la reponse suivante contient deja le titre choisi.
+    private String summary(String json) {
+        try {
+            var answer = mapper.readValue(json, SavedAnswer.class);
+            var names = answer.titles().stream()
+                    .map(Named::title)
+                    .collect(Collectors.joining(", "));
+            var text = String.join(" ", answer.messages());
+            return names.isEmpty() ? text : text + " (" + names + ")";
+        } catch (JacksonException e) {
+            return "";
+        }
+    }
+
     private AssistantPlan understand(String message) {
         var json = llm.complete(systemPrompt, message, grammar);
         try {
