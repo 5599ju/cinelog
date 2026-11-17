@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.uge.cinelog.chat.ChatDto.MessageDto;
@@ -18,9 +19,10 @@ public class ChatController {
         this.chatService = Objects.requireNonNull(chatService);
     }
 
-    // GET /api/users/{userId}/history : toute la discussion de l'utilisateur avec l'assistant
+    // GET /api/users/{userId}/history              : les 50 derniers messages
+    // GET /api/users/{userId}/history?before=251   : les 50 messages avant le message 251 
     @GetMapping("/api/users/{userId}/history")
-    public List<MessageDto> history(@PathVariable long userId) {
-        return chatService.history(userId);
+    public List<MessageDto> history(@PathVariable long userId, @RequestParam(required = false) Long before) {
+        return chatService.history(userId, before);
     }
 }

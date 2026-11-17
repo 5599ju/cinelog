@@ -3,6 +3,7 @@ package fr.uge.cinelog.chat;
 import java.util.List;
 import java.util.Objects;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,9 @@ import fr.uge.cinelog.user.UserRepository;
 @Service
 @Transactional
 public class ChatService {
+    // Nombre de messages renvoyes par page d'historique.
+    private static final int PAGE_SIZE = 50;
+
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
     private final UserRepository userRepository;
@@ -45,16 +49,29 @@ public class ChatService {
         messageRepository.save(new ChatMessage(conversation, role, content));
     }
 
-    // GET /api/users/{userId}/history : les messages dans l'ordre d'envoi, vide si l'utilisateur n'a jamais ecrit.
+      // GET /api/users/{userId}/history : les messages dans l'ordre d'envoi, vide si l'utilisateur n'a jamais ecrit.
     @Transactional(readOnly = true)
-    public List<MessageDto> history(long userId) {
+    public List<MessageDto> history(long userId, Long before) {
+        if (before != null && before < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "before doit etre >= 1");
+        }
         return conversationRepository.findFirstByUser_IdOrderByIdAsc(userId)
-                .map(conversation -> messageRepository.findByConversation_IdOrderByIdAsc(conversation.getId()))
+                .map(conversation -> page(conversation.getId(), before))
                 .orElse(List.of())
+                .reversed()
                 .stream()
                 .map(message -> new MessageDto(message.getId(), message.getRole(), message.getContent(),
                         message.getCreatedAt()))
                 .toList();
+    }
+
+    // Une page de messages, du plus recent au plus ancien.
+    private List<ChatMessage> page(long conversationId, Long before) {
+        var limit = Limit.of(PAGE_SIZE);
+        if (before == null) {
+            return messageRepository.findByConversation_IdOrderByIdDesc(conversationId, limit);
+        }
+        return messageRepository.findByConversation_IdAndIdLessThanOrderByIdDesc(conversationId, before, limit);
     }
 
     private User user(long userId) {
