@@ -1,11 +1,14 @@
 package fr.uge.cinelog.assistant;
 
 import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
+import fr.uge.cinelog.assistant.AssistantDto.AssistantRequest;
 import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
 import fr.uge.cinelog.assistant.models.Unknown;
+import fr.uge.cinelog.chat.ChatService;
+import fr.uge.cinelog.chat.model.ChatRole;
 import fr.uge.cinelog.llm.LlmEngine;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -25,29 +28,35 @@ public class AssistantService {
     private final LlmEngine llm;
     private final JsonMapper mapper;
     private final AssistantActionService actionService;
+    private final ChatService chatService;
     private final String systemPrompt;
     private final String grammar;
 
     public AssistantService(LlmEngine llm, JsonMapper mapper, AssistantActionService actionService,
+                            ChatService chatService,
                             @Value("classpath:prompts/assistant-system.txt") Resource systemPrompt,
                             @Value("classpath:prompts/assistant.gbnf") Resource grammar) {
         this.llm = Objects.requireNonNull(llm);
         this.mapper = Objects.requireNonNull(mapper);
         this.actionService = Objects.requireNonNull(actionService);
+        this.chatService = Objects.requireNonNull(chatService);
         this.systemPrompt = read(systemPrompt);
         this.grammar = read(grammar);
     }
 
-    public AssistantResponse ask(long userId, String message) {
-        Objects.requireNonNull(message);
-        var results = understand(message).actions().stream()
+    public AssistantResponse ask(long userId, AssistantRequest request) {
+        Objects.requireNonNull(request);
+        var conversationId = chatService.open(userId);
+        chatService.save(conversationId, ChatRole.USER, request.message());
+        var results = understand(request.message()).actions().stream()
                 .map(action -> actionService.execute(userId, action))
                 .toList();
-        return toResponse(results);
+        return answer(conversationId, results);
     }
 
     public AssistantResponse choose(long userId, ChoiceRequest request) {
         Objects.requireNonNull(request);
+        long conversationId = chatService.open(userId);
 
         AssistantAction action = request.action();
         long titleId = request.titleId();
@@ -56,7 +65,14 @@ public class AssistantService {
 
         List<ActionResult> results = List.of(result);
 
-        return toResponse(results);
+        return answer(conversationId, results);
+    }
+
+    // Construit la reponse et l'enregistre en JSON dans la conversation (message ASSISTANT).
+    private AssistantResponse answer(long conversationId, List<ActionResult> results) {
+        var response = toResponse(results);
+        chatService.save(conversationId, ChatRole.ASSISTANT, mapper.writeValueAsString(response));
+        return response;
     }
 
 

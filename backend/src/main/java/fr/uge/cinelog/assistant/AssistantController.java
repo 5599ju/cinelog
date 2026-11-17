@@ -20,7 +20,7 @@ public class AssistantController {
     // Une reponse peut prendre plusieurs secondes (Qwen tourne sur le CPU).
     @PostMapping
     public AssistantResponse ask(@PathVariable long userId, @RequestBody AssistantRequest request) {
-        return assistantService.ask(userId, request.message());
+        return assistantService.ask(userId, request);
     }
 
     // POST /api/users/{userId}/assistant/choice
