@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Component;
 
@@ -37,13 +38,22 @@ public final class EmbeddingIndex {
 
 	// Les max titres les plus proches du vecteur, du plus proche au moins proche
 	public List<Match> nearest(float[] query, int max) {
+		return nearest(query, max, _ -> true);
+	}
+
+	// Pareil, mais seulement parmi les titres acceptes par keep (filtres genre, annee, pays...).
+	public List<Match> nearest(float[] query, int max, Predicate<Long> keep) {
 		checkDimensions(query);
+		Objects.requireNonNull(keep);
 		if (max < 1) {
 			throw new IllegalArgumentException("max doit être >= 1 : " + max);
 		}
 		// Tas des max meilleurs, le moins bon en tête : un titre n'y entre que s'il fait mieux
 		var best = new PriorityQueue<Match>(max, Comparator.comparingDouble(Match::score));
 		vectors.forEach((titleId, vector) -> {
+			if (!keep.test(titleId)) {
+				return;   // titre refuse par le filtre : on passe au suivant
+			}
 			var score = Vectors.dot(query, vector);
 			if (best.size() < max) {
 				best.add(new Match(titleId, score));
@@ -55,16 +65,14 @@ public final class EmbeddingIndex {
 		return best.stream().sorted(Comparator.comparingDouble(Match::score).reversed()).toList();
 	}
 
-	// Les max titres les plus proches d'un titre de l'index, sans lui-même (vide s'il n'a pas de vecteur)
-	public List<Match> similarTo(long titleId, int max) {
+	// Les max titres les plus proches d'un titre de l'index acceptes par keep, sans lui-même
+	// (vide s'il n'a pas de vecteur)
+	public List<Match> similarTo(long titleId, int max, Predicate<Long> keep) {
 		var vector = vectors.get(titleId);
 		if (vector == null) {
 			return List.of();
 		}
-		return nearest(vector, max + 1).stream()
-				.filter(match -> match.titleId() != titleId)
-				.limit(max)
-				.toList();
+		return nearest(vector, max, id -> id != titleId && keep.test(id));
 	}
 
 	private void checkDimensions(float[] vector) {

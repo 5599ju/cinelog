@@ -63,12 +63,12 @@ class EmbeddingIndexTest {
 
 	@Test
 	void shouldSimilarToExcludeTheTitleItself() {
-		assertEquals(List.of(2L, 3L), ids(index.similarTo(1, 2)));
+		assertEquals(List.of(2L, 3L), ids(index.similarTo(1, 2, _ -> true)));
 	}
 
 	@Test
 	void shouldSimilarToBeEmptyForATitleWithoutVector() {
-		assertTrue(index.similarTo(42, 3).isEmpty());
+		assertTrue(index.similarTo(42, 3, _ -> true).isEmpty());
 	}
 
 	@Test

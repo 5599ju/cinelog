@@ -10,9 +10,9 @@ import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
 import fr.uge.cinelog.person.PersonDto;
 import fr.uge.cinelog.person.PersonService;
 import fr.uge.cinelog.title.TitleDto;
+import fr.uge.cinelog.title.TitleFilter;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
-import fr.uge.cinelog.title.model.TitleType;
 import fr.uge.cinelog.watchlist.WatchlistDto;
 import fr.uge.cinelog.watchlist.WatchlistService;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 
@@ -39,7 +40,7 @@ import java.util.function.Supplier;
 public class AssistantActionService {
     // Nombre de titres renvoyes par une recherche par description (SEARCH) pour embedding.
     private static final int SEARCH_RESULTS = 5;
-    // Titres proches demandes a l'embedding avant de filtrer par type (il en faut plus que 5 pour en garder 5).
+    // Titres proches demandes a l'embedding (deja filtres), parmi lesquels on garde les 5 mieux classes.
     private static final int SEARCH_POOL = 100;
     // Poids du bonus de popularite : rank = ressemblance + POPULARITY_WEIGHT * log10(votes).
     private static final double POPULARITY_WEIGHT = 0.02;
@@ -76,7 +77,7 @@ public class AssistantActionService {
             case Info i -> onTitle(userId, i, i.title());
             case Help _ -> ActionResult.text(helpText);
             case Search s -> search(s);
-            case ListWatchlist l -> list(userId, l.status());
+            case ListWatchlist l -> list(userId, l);
             case Similar s -> onTitle(userId, s, s.title());
             case Recommend r -> recommend(userId, r);
             case PersonSearch p -> person(p);
@@ -121,8 +122,8 @@ public class AssistantActionService {
             case ChangeStatus c -> changeStatus(userId, title, c.status());
             case Rate r -> rate(userId, title, r.rating());
             case Info _ -> info(title);
-            case Similar s -> similar(title, s.titleType());
-            case Recommend r -> recommendFrom(userId, title, r.titleType());
+            case Similar s -> similar(title, s.filter());
+            case Recommend r -> recommendFrom(userId, title, r.filter());
             case Help _, Search _, ListWatchlist _, PersonSearch _, Unknown _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
@@ -170,10 +171,13 @@ public class AssistantActionService {
         return ActionResult.withTitles("Voici les informations sur " + summary.title() + ".", List.of(title));
     }
 
-    // LIST : toute la watchlist (status null) ou seulement les titres d'un statut.
-    private ActionResult list(long userId, WatchlistStatus status) {
+    // LIST : toute la watchlist (status null) ou seulement les titres d'un statut, et qui respectent le filtre.
+    private ActionResult list(long userId, ListWatchlist action) {
+        var status = action.status();
+        var keep = allowed(action.filter());
         var entries = watchlistService.list(userId).stream()
                 .filter(entry -> status == null || entry.status() == status)
+                .filter(entry -> keep.test(entry.titleId()))
                 .toList();
         var label = status == null ? "dans ta watchlist" : label(status);
         var message = entries.isEmpty() ? "Aucun titre " + label + "." : entries.size() + " titre(s) " + label + " :";
@@ -191,7 +195,8 @@ public class AssistantActionService {
 
     // SEARCH : retrouve des titres a partir d'une description de leur histoire (embeddings).
       private ActionResult search(Search action) {
-        var titles = bestTitles(embeddingService.search(action.description(), SEARCH_POOL), action.titleType());
+        var matches = embeddingService.search(action.description(), SEARCH_POOL, allowed(action.filter()));
+        var titles = bestTitles(matches);
         if (titles.isEmpty()) {
             return ActionResult.text("Aucun titre ne correspond a cette description.");
         }
@@ -200,17 +205,16 @@ public class AssistantActionService {
 
     
     // SIMILAR : les titres dont le vecteur est le plus proche de celui du titre donne.
-    private ActionResult similar(TitleSummaryDto title, TitleType type) {
-        var titles = bestTitles(embeddingService.similar(title.id(), SEARCH_POOL), type);
+    private ActionResult similar(TitleSummaryDto title, TitleFilter filter) {
+        var titles = bestTitles(embeddingService.similar(title.id(), SEARCH_POOL, allowed(filter)));
         if (titles.isEmpty()) {
             return ActionResult.text("Je n'ai pas trouve de titres similaires a " + title.title() + ".");
         }
         return ActionResult.withTitles("Titres similaires a " + title.title() + " :", titles);
     }
 
-    private List<TitleDto> bestTitles(List<SemanticMatch> matches, TitleType type) {
+    private List<TitleDto> bestTitles(List<SemanticMatch> matches) {
         return matches.stream()
-                .filter(match -> hasType(match.title(), type))
                 .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
                 .limit(SEARCH_RESULTS)
                 .map(match -> titleService.findById(match.title().id()))
@@ -229,9 +233,13 @@ public class AssistantActionService {
         return match.score() + POPULARITY_WEIGHT * Math.log10(votes);
     }
 
-    private static boolean hasType(TitleSummaryDto title, TitleType type) {
-        return type == null || title.type() == type;
+   private Predicate<Long> allowed(TitleFilter filter) {
+    if (filter.isEmpty()) {
+        return id -> true;
     }
+    var ids = titleService.idsMatching(filter);
+    return id -> ids.contains(id);
+}
 
     
     private ActionResult recommend(long userId, Recommend action) {
@@ -252,11 +260,11 @@ public class AssistantActionService {
                 new Choice(action, proposed));
     }
 
-   private ActionResult recommendFrom(long userId, TitleSummaryDto title, TitleType type) {
+   private ActionResult recommendFrom(long userId, TitleSummaryDto title, TitleFilter filter) {
         var excluded = watchlistService.list(userId).stream().map(WatchlistDto::titleId).collect(Collectors.toSet());
-        var best = new ArrayList<>(embeddingService.similar(title.id(), SEARCH_POOL).stream()
-                .filter(match -> !excluded.contains(match.title().id()))
-                .filter(match -> hasType(match.title(), type))
+        var keep = allowed(filter);
+        var matches = embeddingService.similar(title.id(), SEARCH_POOL, id -> !excluded.contains(id) && keep.test(id));
+        var best = new ArrayList<>(matches.stream()
                 .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
                 .limit(BEST_SIMILAR)
                 .toList());

@@ -3,6 +3,7 @@ package fr.uge.cinelog.title;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.springframework.data.domain.Limit;
@@ -32,6 +33,13 @@ public class TitleService {
 
 	public Optional<TitleDto> findById(long id) {
 		return titleRepository.findById(id).map(TitleDto::from);
+	}
+
+	// Ids des titres qui respectent le filtre (Set : contains rapide pendant la recherche par embedding).
+	public Set<Long> idsMatching(TitleFilter filter) {
+		Objects.requireNonNull(filter);
+		return Set.copyOf(titleRepository.findIdsMatching(filter.titleType(), filter.genre(), filter.country(),
+				filter.fromYear(), filter.toYear()));
 	}
 
 	public Optional<TitleSummaryDto> findSummaryById(long id) {

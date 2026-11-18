@@ -3,6 +3,7 @@ package fr.uge.cinelog.embedding;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -69,6 +70,11 @@ public class EmbeddingService {
 
 	// Les max titres (100 au plus) dont le synopsis est le plus proche de la recherche, en langage naturel.
 	public List<SemanticMatch> search(String query, int max) {
+		return search(query, max, _ -> true);
+	}
+
+	// Pareil, mais seulement parmi les titres acceptes par keep (ids qui respectent les filtres).
+	public List<SemanticMatch> search(String query, int max, Predicate<Long> keep) {
 		Objects.requireNonNull(query);
 		var text = query.strip();
 		if (text.length() < MIN_QUERY_LENGTH || text.length() > MAX_QUERY_LENGTH) {
@@ -78,12 +84,13 @@ public class EmbeddingService {
 		if (max < 1) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "max doit être >= 1");
 		}
-		return toMatches(index.nearest(vector(QUERY_PREFIX + text), Math.min(max, MAX_RESULTS)));
+		return toMatches(index.nearest(vector(QUERY_PREFIX + text), Math.min(max, MAX_RESULTS), keep));
 	}
 
-	// Les max titres les plus proches d'un titre, sans lui-même (vide s'il n'a pas encore de vecteur).
-	public List<SemanticMatch> similar(long titleId, int max) {
-		return toMatches(index.similarTo(titleId, max));
+	// Les max titres les plus proches d'un titre acceptes par keep, sans lui-même
+	// (vide s'il n'a pas encore de vecteur).
+	public List<SemanticMatch> similar(long titleId, int max, Predicate<Long> keep) {
+		return toMatches(index.similarTo(titleId, max, keep));
 	}
 
 	private List<SemanticMatch> toMatches(List<EmbeddingIndex.Match> matches) {

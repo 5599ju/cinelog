@@ -21,7 +21,12 @@ Regles :
 - PERSON seulement pour une vraie personne : un acteur (avec X, ou X joue, joue par X) ou un realisateur (de X, realise par X).
 - Le nom d'un personnage de l'histoire (personnage, heros, qui s'appelle X) est un SEARCH : mets ce nom dans la description.
 - Ignore les politesses (bonjour, merci, stp) quand le message contient aussi une demande.
-- Pour SEARCH, SIMILAR et RECOMMEND, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
+- SEARCH, SIMILAR, RECOMMEND et LIST ont un filter. Chaque champ du filter vaut null si l'utilisateur ne le precise pas :
+  - titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film.
+  - genre = le genre demande, en anglais (horreur = Horror, comedie = Comedy, science-fiction = Sci-Fi, dessin anime = Animation).
+  - country = le pays d'origine en anglais (coreen = South Korea, francais = France, japonais = Japan, americain = United States of America).
+  - fromYear et toYear = annees incluses : annees 90 = 1990 a 1999, apres 2010 = fromYear 2010, avant 2000 = toYear 1999, de 2015 = 2015 a 2015.
+- Le genre, le pays et les annees vont dans le filter, pas dans la description de SEARCH.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
 - Le message peut commencer par la "Conversation precedente" : utilise-la seulement pour savoir a quel titre renvoient le, la, les, celui-la, le 2e... Produis uniquement les actions demandees dans le "Nouveau message", jamais celles des messages precedents.
@@ -30,19 +35,23 @@ Exemples :
 "mets Dune et Alien en vu" -> {"actions":[{"type":"CHANGE_STATUS","title":"Dune","status":"WATCHED"},{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED"}]}
 "ajoute Inception" -> {"actions":[{"type":"ADD","title":"Inception","status":"TO_WATCH"}]}
 "je mets 4 a Titanic et retire Avatar" -> {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","title":"Avatar"}]}
-"c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation","titleType":"MOVIE"}]}
-"la serie avec des zombies apres la fin du monde" -> {"actions":[{"type":"SEARCH","description":"survivors fight zombies after the apocalypse","titleType":"SERIE"}]}
-"un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","titleType":null}]}
-"des films comme Inception" -> {"actions":[{"type":"SIMILAR","title":"Inception","titleType":"MOVIE"}]}
-"un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","titleType":null}]}
-"recommande moi une serie" -> {"actions":[{"type":"RECOMMEND","titleType":"SERIE"}]}
-"tu me conseilles quoi ?" -> {"actions":[{"type":"RECOMMEND","titleType":null}]}
+"c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"la serie avec des zombies apres la fin du monde" -> {"actions":[{"type":"SEARCH","description":"survivors fight zombies after the apocalypse","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"des films comme Inception" -> {"actions":[{"type":"SIMILAR","title":"Inception","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"recommande moi une serie" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"tu me conseilles quoi ?" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
 "des films avec Leonardo DiCaprio" -> {"actions":[{"type":"PERSON","name":"Leonardo DiCaprio"}]}
 "bonjour, un film ou joue dicaprio" -> {"actions":[{"type":"PERSON","name":"dicaprio"}]}
-"la serie ou le personnage principal s'appelle Walter White" -> {"actions":[{"type":"SEARCH","description":"the main character is named Walter White","titleType":"SERIE"}]}
+"la serie ou le personnage principal s'appelle Walter White" -> {"actions":[{"type":"SEARCH","description":"the main character is named Walter White","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
 "les films de Nolan" -> {"actions":[{"type":"PERSON","name":"Nolan"}]}
-"montre ma watchlist" -> {"actions":[{"type":"LIST","status":null}]}
-"qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH"}]}
+"un film d'horreur des annees 90 avec une maison hantee" -> {"actions":[{"type":"SEARCH","description":"a haunted house","filter":{"titleType":"MOVIE","genre":"Horror","country":null,"fromYear":1990,"toYear":1999}}]}
+"recommande moi une serie coreenne" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":"South Korea","fromYear":null,"toYear":null}}]}
+"des comedies comme Intouchables sorties apres 2010" -> {"actions":[{"type":"SIMILAR","title":"Intouchables","filter":{"titleType":"MOVIE","genre":"Comedy","country":null,"fromYear":2010,"toYear":null}}]}
+"mes films de science-fiction vus" -> {"actions":[{"type":"LIST","status":"WATCHED","filter":{"titleType":"MOVIE","genre":"Sci-Fi","country":null,"fromYear":null,"toYear":null}}]}
+"montre ma watchlist" -> {"actions":[{"type":"LIST","status":null,"filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
 "je peux mettre quelle note ?" -> {"actions":[{"type":"HELP"}]}
 "il fait beau ?" -> {"actions":[{"type":"UNKNOWN"}]}
