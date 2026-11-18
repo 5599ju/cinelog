@@ -3,7 +3,6 @@ package fr.uge.cinelog.assistant;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.title.TitleDto;
 import fr.uge.cinelog.title.TitleSummaryDto;
-import fr.uge.cinelog.watchlist.WatchlistDto;
 import java.util.List;
 import java.util.Objects;
 
@@ -73,16 +72,14 @@ public final class AssistantDto {
     // - messages  : une phrase par action
     // - titles    : fiches completes a afficher (INFO, SEARCH)
     // - choices   : titres a faire choisir (doublons, titres approchants)
-    // - watchlist : entrees de la watchlist (LIST)
     // List.copyOf : listes non modifiables (et NullPointerException si une liste est null).
     // - personChoices : personnes a faire choisir (homonymes, PERSON)
     public record AssistantResponse(List<String> messages, List<TitleDto> titles, List<Choice> choices,
-                                    List<WatchlistDto> watchlist, List<PersonChoice> personChoices) {
+                                    List<PersonChoice> personChoices) {
         public AssistantResponse {
             messages = List.copyOf(messages);
             titles = List.copyOf(titles);
             choices = List.copyOf(choices);
-            watchlist = List.copyOf(watchlist);
             personChoices = List.copyOf(personChoices);
         }
     }
@@ -90,38 +87,32 @@ public final class AssistantDto {
     // Resultat interne d'UNE action (pas envoye tel quel au front) il est envoyé ensuite avec  AssistantService.toResponse
     // fusionne les ActionResult de toutes les actions d'un message en une AssistantResponse.
     public record ActionResult(String message, List<TitleDto> titles, List<Choice> choices,
-                               List<WatchlistDto> watchlist, List<PersonChoice> personChoices) {
+                               List<PersonChoice> personChoices) {
         public ActionResult {
             Objects.requireNonNull(message, "message");
             titles = List.copyOf(titles);
             choices = List.copyOf(choices);
-            watchlist = List.copyOf(watchlist);
             personChoices = List.copyOf(personChoices);
         }
 
         // Resultat avec seulement un message (ADD, REMOVE, erreurs...).
         public static ActionResult text(String message) {
-            return new ActionResult(message, List.of(), List.of(), List.of(), List.of());
+            return new ActionResult(message, List.of(), List.of(), List.of());
         }
 
         // Resultat avec des fiches de titres a afficher (INFO, SEARCH).
         public static ActionResult withTitles(String message, List<TitleDto> titles) {
-            return new ActionResult(message, titles, List.of(), List.of(), List.of());
+            return new ActionResult(message, titles, List.of(), List.of());
         }
 
         // Resultat qui demande a l'utilisateur de choisir un titre (rien n'est execute).
         public static ActionResult choice(String message, Choice choice) {
-            return new ActionResult(message, List.of(), List.of(choice), List.of(), List.of());
-        }
-
-        // Resultat avec des entrees de la watchlist (LIST).
-        public static ActionResult withWatchlist(String message, List<WatchlistDto> watchlist) {
-            return new ActionResult(message, List.of(), List.of(), watchlist, List.of());
+            return new ActionResult(message, List.of(), List.of(choice), List.of());
         }
 
         // Resultat qui demande a l'utilisateur de choisir une personne parmi des homonymes (PERSON).
         public static ActionResult personChoice(String message, PersonChoice choice) {
-            return new ActionResult(message, List.of(), List.of(), List.of(), List.of(choice));
+            return new ActionResult(message, List.of(), List.of(), List.of(choice));
         }
     }
 }

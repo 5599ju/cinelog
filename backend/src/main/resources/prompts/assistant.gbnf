@@ -1,5 +1,5 @@
 root      ::= "{\"actions\":[" action ("," action){0,2} "]}"
-action    ::= add | remove | change | rate | info | search | similar | recommend | list | person | help | unknown
+action    ::= add | remove | change | rate | info | search | similar | recommend | person | help | unknown
 add       ::= "{\"type\":\"ADD\",\"title\":" str ",\"status\":" status "}"
 remove    ::= "{\"type\":\"REMOVE\",\"title\":" str "}"
 change    ::= "{\"type\":\"CHANGE_STATUS\",\"title\":" str ",\"status\":" status "}"
@@ -9,7 +9,6 @@ search    ::= "{\"type\":\"SEARCH\",\"description\":" str ",\"filter\":" filter 
 similar   ::= "{\"type\":\"SIMILAR\",\"title\":" str ",\"filter\":" filter "}"
 recommend ::= "{\"type\":\"RECOMMEND\",\"filter\":" filter "}"
 person    ::= "{\"type\":\"PERSON\",\"name\":" str "}"
-list      ::= "{\"type\":\"LIST\",\"status\":" (status | "null") ",\"filter\":" filter "}"
 help      ::= "{\"type\":\"HELP\"}"
 unknown   ::= "{\"type\":\"UNKNOWN\"}"
 filter    ::= "{\"titleType\":" titletype ",\"genre\":" genre ",\"country\":" (str | "null") ",\"fromYear\":" year ",\"toYear\":" year "}"

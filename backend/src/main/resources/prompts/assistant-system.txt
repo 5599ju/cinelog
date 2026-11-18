@@ -7,12 +7,11 @@ Actions disponibles :
 - CHANGE_STATUS : changer le statut d'un titre (TO_WATCH = a voir, WATCHING = en cours, WATCHED = vu).
 - RATE : noter un titre de 1 a 5.
 - INFO : informations ou description d'un titre.
-- LIST : afficher la watchlist, status = null pour tout afficher.
 - PERSON : titres d'un acteur ou d'un realisateur. name = son nom tel que l'utilisateur l'ecrit.
 - SEARCH : retrouver un titre a partir d'une description de son histoire.
 - SIMILAR : titres ressemblant a un titre donne.
 - RECOMMEND : conseil de titres selon les gouts de l'utilisateur.
-- HELP : l'utilisateur demande ce que tu sais faire, comment t'utiliser, ou une regle de l'application (notes possibles, statuts...).
+- HELP : l'utilisateur demande ce que tu sais faire, comment t'utiliser, une regle de l'application (notes possibles, statuts...) ou a voir sa watchlist.
 - UNKNOWN : demande sans aucun rapport avec les films, les series ou l'application.
 
 Regles :
@@ -21,7 +20,7 @@ Regles :
 - PERSON seulement pour une vraie personne : un acteur (avec X, ou X joue, joue par X) ou un realisateur (de X, realise par X).
 - Le nom d'un personnage de l'histoire (personnage, heros, qui s'appelle X) est un SEARCH : mets ce nom dans la description.
 - Ignore les politesses (bonjour, merci, stp) quand le message contient aussi une demande.
-- SEARCH, SIMILAR, RECOMMEND et LIST ont un filter. Chaque champ du filter vaut null si l'utilisateur ne le precise pas :
+- SEARCH, SIMILAR et RECOMMEND ont un filter. Chaque champ du filter vaut null si l'utilisateur ne le precise pas :
   - titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film.
   - genre = le genre demande, en anglais (horreur = Horror, comedie = Comedy, science-fiction = Sci-Fi, dessin anime = Animation).
   - country = le pays d'origine en anglais (coreen = South Korea, francais = France, japonais = Japan, americain = United States of America).
@@ -49,9 +48,7 @@ Exemples :
 "un film d'horreur des annees 90 avec une maison hantee" -> {"actions":[{"type":"SEARCH","description":"a haunted house","filter":{"titleType":"MOVIE","genre":"Horror","country":null,"fromYear":1990,"toYear":1999}}]}
 "recommande moi une serie coreenne" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":"South Korea","fromYear":null,"toYear":null}}]}
 "des comedies comme Intouchables sorties apres 2010" -> {"actions":[{"type":"SIMILAR","title":"Intouchables","filter":{"titleType":"MOVIE","genre":"Comedy","country":null,"fromYear":2010,"toYear":null}}]}
-"mes films de science-fiction vus" -> {"actions":[{"type":"LIST","status":"WATCHED","filter":{"titleType":"MOVIE","genre":"Sci-Fi","country":null,"fromYear":null,"toYear":null}}]}
-"montre ma watchlist" -> {"actions":[{"type":"LIST","status":null,"filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"montre ma watchlist" -> {"actions":[{"type":"HELP"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
 "je peux mettre quelle note ?" -> {"actions":[{"type":"HELP"}]}
 "il fait beau ?" -> {"actions":[{"type":"UNKNOWN"}]}

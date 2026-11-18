@@ -33,7 +33,7 @@ public class AssistantService {
     private static final int CONTEXT_MESSAGES = 6;
 
     // Ce qu'on relit d'une reponse enregistree en JSON pour le contexte : les phrases et les noms des titres.
-    // ignoreUnknown : les autres champs du JSON (synopsis, acteurs, watchlist...) sont ignores.
+    // ignoreUnknown : les autres champs du JSON (synopsis, acteurs...) sont ignores.
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record SavedAnswer(List<String> messages, List<Named> titles) {}
 
@@ -105,7 +105,6 @@ public class AssistantService {
                 results.stream().map(ActionResult::message).toList(),
                 results.stream().flatMap(result -> result.titles().stream()).toList(),
                 results.stream().flatMap(result -> result.choices().stream()).toList(),
-                results.stream().flatMap(result -> result.watchlist().stream()).toList(),
                 results.stream().flatMap(result -> result.personChoices().stream()).toList());
     }
         

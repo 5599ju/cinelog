@@ -77,7 +77,6 @@ public class AssistantActionService {
             case Info i -> onTitle(userId, i, i.title());
             case Help _ -> ActionResult.text(helpText);
             case Search s -> search(s);
-            case ListWatchlist l -> list(userId, l);
             case Similar s -> onTitle(userId, s, s.title());
             case Recommend r -> recommend(userId, r);
             case PersonSearch p -> person(p);
@@ -124,7 +123,7 @@ public class AssistantActionService {
             case Info _ -> info(title);
             case Similar s -> similar(title, s.filter());
             case Recommend r -> recommendFrom(userId, title, r.filter());
-            case Help _, Search _, ListWatchlist _, PersonSearch _, Unknown _ ->
+            case Help _, Search _, PersonSearch _, Unknown _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
     }
@@ -169,28 +168,6 @@ public class AssistantActionService {
         var title = titleService.findById(summary.id())
                 .orElseThrow(() -> new IllegalArgumentException("Titre introuvable : " + summary.title()));
         return ActionResult.withTitles("Voici les informations sur " + summary.title() + ".", List.of(title));
-    }
-
-    // LIST : toute la watchlist (status null) ou seulement les titres d'un statut, et qui respectent le filtre.
-    private ActionResult list(long userId, ListWatchlist action) {
-        var status = action.status();
-        var keep = allowed(action.filter());
-        var entries = watchlistService.list(userId).stream()
-                .filter(entry -> status == null || entry.status() == status)
-                .filter(entry -> keep.test(entry.titleId()))
-                .toList();
-        var label = status == null ? "dans ta watchlist" : label(status);
-        var message = entries.isEmpty() ? "Aucun titre " + label + "." : entries.size() + " titre(s) " + label + " :";
-        return ActionResult.withWatchlist(message, entries);
-    }
-
-
-    private static String label(WatchlistStatus status) {
-        return switch (status) {
-            case TO_WATCH -> "a voir";
-            case WATCHING -> "en cours";
-            case WATCHED -> "vu(s)";
-        };
     }
 
     // SEARCH : retrouve des titres a partir d'une description de leur histoire (embeddings).
