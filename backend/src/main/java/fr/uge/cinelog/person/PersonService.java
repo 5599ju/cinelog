@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.springframework.data.domain.Limit;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,5 +31,12 @@ public class PersonService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nom obligatoire");
 		}
 		return personRepository.findByNameIgnoreCase(name.strip()).stream().map(PersonDto::from).toList();
+	}
+
+	// Les max personnes dont le nom contient text, la plus connue d'abord. QUAND : action PERSON.
+	public List<PersonDto> mostKnownByNameContaining(String text, int max) {
+		return personRepository.findMostKnownByNameContaining(text.strip(), Limit.of(max)).stream()
+				.map(PersonDto::from)
+				.toList();
 	}
 }

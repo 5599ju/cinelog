@@ -1,5 +1,5 @@
 root      ::= "{\"actions\":[" action ("," action){0,2} "]}"
-action    ::= add | remove | change | rate | info | search | similar | recommend | list | help | unknown
+action    ::= add | remove | change | rate | info | search | similar | recommend | list | person | help | unknown
 add       ::= "{\"type\":\"ADD\",\"title\":" str ",\"status\":" status "}"
 remove    ::= "{\"type\":\"REMOVE\",\"title\":" str "}"
 change    ::= "{\"type\":\"CHANGE_STATUS\",\"title\":" str ",\"status\":" status "}"
@@ -8,6 +8,7 @@ info      ::= "{\"type\":\"INFO\",\"title\":" str "}"
 search    ::= "{\"type\":\"SEARCH\",\"description\":" str ",\"titleType\":" titletype "}"
 similar   ::= "{\"type\":\"SIMILAR\",\"title\":" str ",\"titleType\":" titletype "}"
 recommend ::= "{\"type\":\"RECOMMEND\",\"titleType\":" titletype "}"
+person    ::= "{\"type\":\"PERSON\",\"name\":" str "}"
 list      ::= "{\"type\":\"LIST\",\"status\":" (status | "null") "}"
 help      ::= "{\"type\":\"HELP\"}"
 unknown   ::= "{\"type\":\"UNKNOWN\"}"

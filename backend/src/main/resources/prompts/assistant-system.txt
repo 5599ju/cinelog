@@ -8,6 +8,7 @@ Actions disponibles :
 - RATE : noter un titre de 1 a 5.
 - INFO : informations ou description d'un titre.
 - LIST : afficher la watchlist, status = null pour tout afficher.
+- PERSON : titres d'un acteur ou d'un realisateur. name = son nom tel que l'utilisateur l'ecrit.
 - SEARCH : retrouver un titre a partir d'une description de son histoire.
 - SIMILAR : titres ressemblant a un titre donne.
 - RECOMMEND : conseil de titres selon les gouts de l'utilisateur.
@@ -17,6 +18,9 @@ Actions disponibles :
 Regles :
 - Recopie les titres tels que l'utilisateur les ecrit, sans les traduire.
 - Pour SEARCH, ecris la description en anglais (les synopsis du catalogue sont en anglais).
+- PERSON seulement pour une vraie personne : un acteur (avec X, ou X joue, joue par X) ou un realisateur (de X, realise par X).
+- Le nom d'un personnage de l'histoire (personnage, heros, qui s'appelle X) est un SEARCH : mets ce nom dans la description.
+- Ignore les politesses (bonjour, merci, stp) quand le message contient aussi une demande.
 - Pour SEARCH, SIMILAR et RECOMMEND, titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film, sinon null.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
@@ -33,6 +37,10 @@ Exemples :
 "un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","titleType":null}]}
 "recommande moi une serie" -> {"actions":[{"type":"RECOMMEND","titleType":"SERIE"}]}
 "tu me conseilles quoi ?" -> {"actions":[{"type":"RECOMMEND","titleType":null}]}
+"des films avec Leonardo DiCaprio" -> {"actions":[{"type":"PERSON","name":"Leonardo DiCaprio"}]}
+"bonjour, un film ou joue dicaprio" -> {"actions":[{"type":"PERSON","name":"dicaprio"}]}
+"la serie ou le personnage principal s'appelle Walter White" -> {"actions":[{"type":"SEARCH","description":"the main character is named Walter White","titleType":"SERIE"}]}
+"les films de Nolan" -> {"actions":[{"type":"PERSON","name":"Nolan"}]}
 "montre ma watchlist" -> {"actions":[{"type":"LIST","status":null}]}
 "qu'est-ce qu'il me reste a voir ?" -> {"actions":[{"type":"LIST","status":"TO_WATCH"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}

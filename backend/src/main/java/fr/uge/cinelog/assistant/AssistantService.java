@@ -4,6 +4,7 @@ import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.AssistantDto.AssistantRequest;
 import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
+import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
 import fr.uge.cinelog.assistant.models.Unknown;
@@ -83,6 +84,14 @@ public class AssistantService {
         return answer(conversationId, results);
     }
 
+    // L'utilisateur a clique sur une des personnes proposees : la recherche PERSON est rejouee sur elle.
+    public AssistantResponse choosePerson(long userId, PersonChoiceRequest request) {
+        Objects.requireNonNull(request);
+        long conversationId = chatService.open(userId);
+        var result = actionService.choosePerson(request.personId());
+        return answer(conversationId, List.of(result));
+    }
+
     // Construit la reponse et l'enregistre en JSON dans la conversation (message ASSISTANT).
     private AssistantResponse answer(long conversationId, List<ActionResult> results) {
         var response = toResponse(results);
@@ -96,7 +105,8 @@ public class AssistantService {
                 results.stream().map(ActionResult::message).toList(),
                 results.stream().flatMap(result -> result.titles().stream()).toList(),
                 results.stream().flatMap(result -> result.choices().stream()).toList(),
-                results.stream().flatMap(result -> result.watchlist().stream()).toList());
+                results.stream().flatMap(result -> result.watchlist().stream()).toList(),
+                results.stream().flatMap(result -> result.personChoices().stream()).toList());
     }
         
 

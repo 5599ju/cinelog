@@ -76,6 +76,11 @@ public class TitleService {
 				.toList();
 	}
 
+	// Titre le plus vote d'une personne, vide si elle n'a aucun titre. QUAND : choix entre homonymes (PERSON).
+	public Optional<TitleSummaryDto> mostKnownTitle(long personId) {
+		return titleRepository.findFirstByCredits_Person_IdOrderByImdbVotesDesc(personId).map(TitleSummaryDto::from);
+	}
+
 	private List<TitleSummaryDto> containing(String text, int max) {
 		return titleRepository.findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(text.strip(), Limit.of(max))
 				.stream().map(TitleSummaryDto::from).toList();

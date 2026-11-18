@@ -2,9 +2,13 @@ package fr.uge.cinelog.assistant;
 
 import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.AssistantDto.Choice;
+import fr.uge.cinelog.assistant.AssistantDto.PersonCandidate;
+import fr.uge.cinelog.assistant.AssistantDto.PersonChoice;
 import fr.uge.cinelog.assistant.models.*;
 import fr.uge.cinelog.embedding.EmbeddingService;
 import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
+import fr.uge.cinelog.person.PersonDto;
+import fr.uge.cinelog.person.PersonService;
 import fr.uge.cinelog.title.TitleDto;
 import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
@@ -49,14 +53,16 @@ public class AssistantActionService {
     private final WatchlistService watchlistService;
     private final TitleService titleService;
     private final EmbeddingService embeddingService;
+    private final PersonService personService;
     private final String helpText;
 
     public AssistantActionService(WatchlistService watchlistService, TitleService titleService,
-                                  EmbeddingService embeddingService,
+                                  EmbeddingService embeddingService, PersonService personService,
                                   @Value("classpath:prompts/assistant-help.txt") Resource help) {
         this.watchlistService = Objects.requireNonNull(watchlistService);
         this.titleService = Objects.requireNonNull(titleService);
         this.embeddingService = Objects.requireNonNull(embeddingService);
+        this.personService = Objects.requireNonNull(personService);
         this.helpText = read(help);
     }
 
@@ -73,6 +79,7 @@ public class AssistantActionService {
             case ListWatchlist l -> list(userId, l.status());
             case Similar s -> onTitle(userId, s, s.title());
             case Recommend r -> recommend(userId, r);
+            case PersonSearch p -> person(p);
             case Unknown _ ->
                     ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
         });
@@ -116,7 +123,7 @@ public class AssistantActionService {
             case Info _ -> info(title);
             case Similar s -> similar(title, s.titleType());
             case Recommend r -> recommendFrom(userId, title, r.titleType());
-            case Help _, Search _, ListWatchlist _, Unknown _ ->
+            case Help _, Search _, ListWatchlist _, PersonSearch _, Unknown _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
     }
@@ -263,6 +270,51 @@ public class AssistantActionService {
             return ActionResult.text("Je n'ai trouve aucun titre a te recommander a partir de " + title.title() + ".");
         }
         return ActionResult.withTitles("Parce que tu as aime " + title.title() + ", je te recommande :", titles);
+    }
+
+    // PERSON : les personnes dont le nom contient celui donne, la plus connue d'abord (5 au plus).
+    // 1 personne -> ses 5 titres les plus connus ; plusieurs -> choix ; aucune -> message.
+    private ActionResult person(PersonSearch action) {
+        var persons = known(personService.mostKnownByNameContaining(action.name(), MAX_CHOICES));
+        if (persons.isEmpty()) {
+            return ActionResult.text("Je n'ai trouve personne qui s'appelle " + action.name() + ".");
+        }
+        if (persons.size() == 1) {
+            return personTitles(persons.getFirst().id(), persons.getFirst().name());
+        }
+        return ActionResult.personChoice("Plusieurs personnes correspondent a \"" + action.name()
+                + "\", laquelle ?", new PersonChoice(persons));
+    }
+
+    // L'utilisateur a clique sur une des personnes proposees : on affiche ses titres.
+    public ActionResult choosePerson(long personId) {
+        return safely(() -> {
+            var person = personService.findById(personId)
+                    .orElseThrow(() -> new IllegalArgumentException("Personne introuvable : " + personId));
+            return personTitles(person.id(), person.name());
+        });
+    }
+
+    // Chaque personne avec son titre le plus connu (son affiche permet de la reconnaitre dans le choix).
+    private List<PersonCandidate> known(List<PersonDto> persons) {
+        return persons.stream()
+                .map(person -> titleService.mostKnownTitle(person.id())
+                .map(title -> new PersonCandidate(person.id(), person.name(), title)))
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    // Les 5 titres les plus connus de la personne (acteur ou realisateur).
+    private ActionResult personTitles(long personId, String name) {
+        var titles = titleService.findByPerson(personId).stream()
+                .limit(SEARCH_RESULTS)
+                .map(title -> titleService.findById(title.id()))
+                .flatMap(Optional::stream)
+                .toList();
+        if (titles.isEmpty()) {
+            return ActionResult.text("Je n'ai trouve aucun titre pour " + name + ".");
+        }
+        return ActionResult.withTitles("Titres de " + name + " :", titles);
     }
 
     private static String read(Resource resource) {
