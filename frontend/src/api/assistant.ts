@@ -1,5 +1,5 @@
 import { getJson, postJson } from './http'
-import type { TitleType } from './watchlist'
+import type { TitleResult, TitleType } from './watchlist'
 
 /** Miroir du record Java AssistantDto.AssistantRequest */
 interface AssistantRequest {
@@ -24,10 +24,44 @@ export interface TitleDto {
   actors: string[]
 }
 
-/** Miroir du record Java AssistantDto.AssistantResponse (choices et personChoices : etape 3) */
+/** Action comprise par l'assistant (ADD, SIMILAR...) : le front ne la lit pas, il la renvoie telle quelle avec le choix */
+export type AssistantAction = Record<string, unknown>
+
+/** Miroir du record Java AssistantDto.Choice : plusieurs titres possibles pour une action */
+export interface Choice {
+  action: AssistantAction
+  candidates: TitleResult[]
+}
+
+/** Miroir du record Java AssistantDto.PersonCandidate : une personne et son titre le plus connu */
+export interface PersonCandidate {
+  id: number
+  name: string
+  knownFor: TitleResult
+}
+
+/** Miroir du record Java AssistantDto.PersonChoice : plusieurs personnes ont le meme nom */
+export interface PersonChoice {
+  candidates: PersonCandidate[]
+}
+
+/** Miroir du record Java AssistantDto.AssistantResponse */
 export interface AssistantResponse {
   messages: string[]
   titles: TitleDto[]
+  choices: Choice[]
+  personChoices: PersonChoice[]
+}
+
+/** Miroir du record Java AssistantDto.ChoiceRequest */
+interface ChoiceRequest {
+  action: AssistantAction
+  titleId: number
+}
+
+/** Miroir du record Java AssistantDto.PersonChoiceRequest */
+interface PersonChoiceRequest {
+  personId: number
 }
 
 /** Miroir du record Java ChatDto.MessageDto */
@@ -44,6 +78,16 @@ export const HISTORY_PAGE_SIZE = 50
 /** Envoie un message a l'assistant IA */
 export function ask(userId: number, message: string): Promise<AssistantResponse> {
   return postJson<AssistantRequest, AssistantResponse>(`/api/users/${userId}/assistant`, { message })
+}
+
+/** L'utilisateur a choisi un titre parmi choices : l'assistant execute l'action sur ce titre */
+export function choose(userId: number, action: AssistantAction, titleId: number): Promise<AssistantResponse> {
+  return postJson<ChoiceRequest, AssistantResponse>(`/api/users/${userId}/assistant/choice`, { action, titleId })
+}
+
+/** L'utilisateur a choisi une personne parmi personChoices : l'assistant affiche ses titres */
+export function choosePerson(userId: number, personId: number): Promise<AssistantResponse> {
+  return postJson<PersonChoiceRequest, AssistantResponse>(`/api/users/${userId}/assistant/person-choice`, { personId })
 }
 
 /** 50 derniers messages, ou les 50 avant le message before (du plus ancien au plus recent) */
