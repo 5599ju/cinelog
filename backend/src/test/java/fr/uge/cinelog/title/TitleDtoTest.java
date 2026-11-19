@@ -14,7 +14,7 @@ class TitleDtoTest {
 
 	private static TitleDto withGenres(List<String> genres) {
 		return new TitleDto(133093L, "tt0133093", "The Matrix", TitleType.MOVIE, 1999, 136, null, 8.7,
-				null, null, null, genres, List.of(), List.of());
+				null, null, null, genres, List.of(), List.of(), List.of(), List.of());
 	}
 
 	@Test
@@ -29,6 +29,13 @@ class TitleDtoTest {
 	void shouldListsBeUnmodifiable() {
 		var dto = withGenres(List.of("Action"));
 		assertThrows(UnsupportedOperationException.class, () -> dto.genres().add("Drama"));
+	}
+
+	@Test
+	void shouldRejectNamesWithoutIds() {
+		assertThrows(IllegalArgumentException.class, () -> new TitleDto(133093L, "tt0133093", "The Matrix",
+				TitleType.MOVIE, 1999, 136, null, 8.7, null, null, null, List.of(), List.of(),
+				List.of("Keanu Reeves"), List.of(), List.of()));
 	}
 
 	@Test

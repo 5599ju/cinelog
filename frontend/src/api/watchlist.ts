@@ -1,5 +1,6 @@
 import { deleteJson, getJson, postJson, sendJson } from './http'
 import type { User } from './user'
+import type { TitleDto } from './assistant'
 
 export type WatchlistStatus = 'TO_WATCH' | 'WATCHING' | 'WATCHED'
 export type TitleType = 'MOVIE' | 'SERIE'
@@ -66,4 +67,14 @@ export function removeFromWatchlist(userId: number, titleId: number): Promise<vo
 // Titres contenant le texte (sans tenir compte de la casse), les plus votés d'abord
 export function searchTitles(text: string): Promise<TitleResult[]> {
   return getJson<TitleResult[]>(`/api/titles/search?q=${encodeURIComponent(text)}`)
+}
+
+// Fiche complete d'un titre (panneau de droite, quand on clique sur un film d'un acteur)
+export function getTitle(id: number): Promise<TitleDto> {
+  return getJson<TitleDto>(`/api/titles/${id}`)
+}
+
+// Titres d'une personne (acteur ou realisateur), les plus votes d'abord
+export function personTitles(personId: number): Promise<TitleResult[]> {
+  return getJson<TitleResult[]>(`/api/persons/${personId}/titles`)
 }

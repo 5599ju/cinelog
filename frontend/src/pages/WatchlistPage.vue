@@ -112,11 +112,6 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 
 <template>
   <div class="min-h-screen p-4 flex flex-col gap-6 max-w-5xl mx-auto text-[color:var(--cl-quaternary)]">
-    <header class="flex items-center justify-between gap-4">
-      <h1 class="text-2xl font-bold text-[color:var(--cl-tertiary)]">Watchlist de {{ pseudo }}</h1>
-      <UButton to="/home" :class="button">Accueil</UButton>
-    </header>
-
     <UCard :class="card">
       <form class="flex flex-col sm:flex-row gap-3" @submit.prevent="onSearch">
         <UInput v-model="query" placeholder="Rechercher un titre" class="flex-1" :ui="{ base: input }" />

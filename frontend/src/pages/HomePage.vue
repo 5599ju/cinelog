@@ -3,11 +3,13 @@ import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPseudo, getUserId } from '../composables/session'
 import TitlePoster from '../components/TitlePoster.vue'
-import TitleDetails from '../components/TitleDetails.vue'
+import TitleDetailsMovie from '../components/TitleDetailsMovie.vue'
+import TitleDetailsActor from '../components/TitleDetailsActor.vue'
+import { getTitle } from '../api/watchlist'
 import WatchlistPage from './WatchlistPage.vue'
 import {
   ask, choose, choosePerson, history, HISTORY_PAGE_SIZE,
-  type AssistantResponse, type Choice, type MessageDto, type PersonChoice
+  type AssistantResponse, type Choice, type MessageDto, type PersonChoice, type TitleDto
 } from '../api/assistant'
 
 type ChatItem =
@@ -29,6 +31,8 @@ const sending = ref(false)                 // vrai pendant que l'assistant refle
 const error = ref('')
 const oldestId = ref<number | null>(null)  // id du plus ancien message charge (pour "Charger plus")
 const hasMore = ref(false)                 // si il faut montrer lme boutton " Charger les messages precedents"
+// ce qu'affiche le panneau de droite un film (TitleDetailsMovie), un acteur (TitleDetailsActor), ou rien (ferme)
+const selected = ref<{ kind: 'MOVIE', title: TitleDto } | { kind: 'ACTOR', id: number, name: string } | null>(null)
 const showWatchlist = ref(false)          // panneau Watchlist ouvert ou ferme
 const watchlistRefresh = ref(0)            // +1 apres chaque reponse : la page Watchlist est recreee (rechargee)
 const pending = ref<Pending[]>([])         // choix a faire, la popup montre le premier
@@ -116,6 +120,25 @@ const onChoosePerson = (personId: number) => run(async () => {
   await answer(() => choosePerson(userId!, personId))
 })
 
+// Clic sur un acteur dans la fiche d'un film  on affiche sa fiche
+function openActor(id: number, name: string) {
+  selected.value = { kind: 'ACTOR', id, name }
+}
+
+// Clic sur un titre (carte du chat ou titre d'un acteur) : on charge sa fiche complete au back
+// (elle contient les ids des acteurs, meme pour un ancien message de l'historique), puis on l'affiche
+// a droite et on ferme la watchlist pour garder de la place
+const openMovie = (titleId: number) => run(async () => {
+  selected.value = { kind: 'MOVIE', title: await getTitle(titleId) }
+  showWatchlist.value = false
+})
+
+// Bouton Watchlist : ouvre / ferme le panneau de gauche, et ferme la fiche de droite s'il s'ouvre
+function toggleWatchlist() {
+  showWatchlist.value = !showWatchlist.value
+  if (showWatchlist.value) selected.value = null
+}
+
 // Croix de la popup on abandonne tous les choix en attente
 function onCloseChoice(open: boolean) {
   if (!open) pending.value = []
@@ -133,7 +156,7 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
     <header class="p-4 flex items-center justify-between border-b border-[color:var(--cl-quaternary)]">
       <div class="flex items-center gap-3">
         <!-- ouvre / ferme le panneau Watchlist -->
-        <UButton :class="button" @click="showWatchlist = !showWatchlist">Watchlist</UButton>
+        <UButton :class="button" @click="toggleWatchlist">Watchlist</UButton>
         <h1 class="text-2xl font-bold text-[color:var(--cl-tertiary)]">CineLog</h1>
       </div>
       <span>{{ pseudo }}</span>
@@ -170,9 +193,14 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
                 <!-- Afficher message gauche LLM-->
                 <p v-for="(line, j) in item.response.messages" :key="j" class="whitespace-pre-line">{{ line }}</p>
 
-                <TitleDetails v-if="item.response.titles.length === 1" :title="item.response.titles[0]!" class="mt-2" />
+                <div v-if="item.response.titles.length === 1" class="mt-2 cursor-pointer hover:opacity-80"
+                     @click="openMovie(item.response.titles[0]!.id)">
+                  <p class="font-bold text-[color:var(--cl-tertiary)]">{{ item.response.titles[0]!.title }}</p>
+                  <p v-if="item.response.titles[0]!.synopsis" class="text-sm">{{ item.response.titles[0]!.synopsis }}</p>
+                </div>
                 <div v-else-if="item.response.titles.length" class="mt-2 flex flex-wrap gap-2">
-                  <UCard v-for="t in item.response.titles" :key="t.id" class="w-36" :class="titleCard" :ui="{ body: 'p-2 sm:p-2' }">
+                  <UCard v-for="t in item.response.titles" :key="t.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
+                         :ui="{ body: 'p-2 sm:p-2' }" @click="openMovie(t.id)">
                     <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
                     <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
                     <p class="text-xs opacity-70">
@@ -242,6 +270,17 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
           </form>
         </footer>
       </div>
+
+      <!-- Fiche du titre clique -->
+      <aside class="shrink-0 overflow-hidden transition-all duration-300 bg-[color:var(--cl-secondary)]"
+             :class="selected ? 'w-[45vw] border-l border-[color:var(--cl-quaternary)]' : 'w-0'">
+        <div v-if="selected" class="w-[45vw] h-full overflow-y-auto p-4 flex flex-col gap-4 text-[color:var(--cl-quaternary)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <UButton icon="i-lucide-x" variant="ghost" class="self-end text-[color:var(--cl-quaternary)]" @click="selected = null" />
+          <!-- on navigue entre les deux fiches  -->
+          <TitleDetailsMovie v-if="selected.kind === 'MOVIE'" :title="selected.title" @actor="openActor" />
+          <TitleDetailsActor v-else :id="selected.id" :name="selected.name" @movie="openMovie" />
+        </div>
+      </aside>
     </div>
   </div>
 </template>

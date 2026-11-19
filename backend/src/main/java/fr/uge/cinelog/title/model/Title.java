@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -69,12 +70,20 @@ public class Title {
 
 	// Noms des personnes de ce rôle, dans l'ordre du générique IMDb (premier crédité en tête).
 	public List<String> creditNames(PersonRole role) {
+		return sortedCredits(role).map(c -> c.getPerson().getName()).toList();
+	}
+
+	// Ids des memes personnes, dans le meme ordre que creditNames : creditIds.get(i) est l'id de creditNames.get(i).
+	public List<Long> creditIds(PersonRole role) {
+		return sortedCredits(role).map(c -> c.getPerson().getId()).toList();
+	}
+
+	// Personnes de ce rôle triees dans l'ordre du générique (utilise par creditNames et creditIds).
+	private Stream<TitlePerson> sortedCredits(PersonRole role) {
 		Objects.requireNonNull(role);
 		return credits.stream()
 				.filter(c -> c.getRole() == role)
-				.sorted(Comparator.comparing(TitlePerson::getOrdering, Comparator.nullsLast(Comparator.naturalOrder())))
-				.map(c -> c.getPerson().getName())
-				.toList();
+				.sorted(Comparator.comparing(TitlePerson::getOrdering, Comparator.nullsLast(Comparator.naturalOrder())));
 	}
 
 	// TMDb a déjà été interrogé pour ce titre (même s'il n'y a rien trouvé).

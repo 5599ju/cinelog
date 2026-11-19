@@ -13,7 +13,8 @@ declare module 'vue' {
   export interface GlobalComponents {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    TitleDetails: typeof import('./src/components/TitleDetails.vue')['default']
+    TitleDetailsActor: typeof import('./src/components/TitleDetailsActor.vue')['default']
+    TitleDetailsMovie: typeof import('./src/components/TitleDetailsMovie.vue')['default']
     TitlePoster: typeof import('./src/components/TitlePoster.vue')['default']
     UApp: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UBadge: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Badge.vue')['default']
@@ -23,6 +24,5 @@ declare module 'vue' {
     UInput: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Input.vue')['default']
     UModal: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Modal.vue')['default']
     USelect: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
-    WatchlistPanel: typeof import('./src/components/WatchlistPanel.vue')['default']
   }
 }
