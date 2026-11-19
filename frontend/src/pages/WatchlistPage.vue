@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPseudo } from '../composables/session'
+import TitlePoster from '../components/TitlePoster.vue'
 import {
   addToWatchlist, changeStatus, changeWatchedDate, getUserId, listWatchlist, rate, removeFromWatchlist, searchTitles,
   type TitleResult, type WatchlistEntry, type WatchlistStatus
@@ -149,8 +150,7 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
     <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       <UCard v-for="e in shown" :key="e.titleId" :class="card">
         <div class="flex gap-4">
-          <img v-if="e.posterUrl" :src="e.posterUrl" :alt="e.title" class="w-20 h-30 object-cover rounded" />
-          <div v-else class="w-20 h-30 shrink-0 rounded bg-[color:var(--cl-primary)] flex items-center justify-center text-xs opacity-70">Pas d'affiche</div>
+          <TitlePoster :url="e.posterUrl" :title="e.title" class="w-20 h-30 shrink-0" />
 
           <div class="flex flex-col gap-2 min-w-0 flex-1">
             <h2 class="font-bold truncate" :title="e.title">{{ e.title }}</h2>
