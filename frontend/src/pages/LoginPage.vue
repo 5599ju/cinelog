@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login, register } from '../api/user'
-import { setPseudo } from '../composables/session'
+import { setPseudo, setUserId } from '../composables/session'
 
 const router = useRouter()                 
 const pseudo = ref('')                     
@@ -11,8 +11,9 @@ const errorMsg = ref('')
 async function onSubmit() {
   errorMsg.value = '' 
   try {
-    await login(pseudo.value) 
-    setPseudo(pseudo.value)          
+    const user = await login(pseudo.value) 
+    setPseudo(user.pseudo)
+    setUserId(user.id)          
     await router.push('/home')           
   } catch (e: any) {
   errorMsg.value = e.message
