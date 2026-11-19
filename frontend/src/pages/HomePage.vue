@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { getPseudo, getUserId } from '../composables/session'
 import TitlePoster from '../components/TitlePoster.vue'
 import TitleDetails from '../components/TitleDetails.vue'
+import WatchlistPage from './WatchlistPage.vue'
 import {
   ask, choose, choosePerson, history, HISTORY_PAGE_SIZE,
   type AssistantResponse, type Choice, type MessageDto, type PersonChoice
@@ -28,6 +29,8 @@ const sending = ref(false)                 // vrai pendant que l'assistant refle
 const error = ref('')
 const oldestId = ref<number | null>(null)  // id du plus ancien message charge (pour "Charger plus")
 const hasMore = ref(false)                 // si il faut montrer lme boutton " Charger les messages precedents"
+const showWatchlist = ref(false)          // panneau Watchlist ouvert ou ferme
+const watchlistRefresh = ref(0)            // +1 apres chaque reponse : la page Watchlist est recreee (rechargee)
 const pending = ref<Pending[]>([])         // choix a faire, la popup montre le premier
 const chat = ref<HTMLElement | null>(null) // zone des messages pour le bouger que lui et pas le reste de la page comme header par exemple ou zone d'ecriture
 
@@ -89,6 +92,7 @@ async function answer(call: () => Promise<AssistantResponse>) {
     ]
   } finally {
     sending.value = false
+    watchlistRefresh.value++                 // l'assistant a peut-etre ajoute, retire ou note un titre
     await scrollToBottom()
   }
 }
@@ -127,101 +131,117 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 <template>
   <div class="h-screen flex flex-col text-[color:var(--cl-quaternary)]">
     <header class="p-4 flex items-center justify-between border-b border-[color:var(--cl-quaternary)]">
-      <h1 class="text-2xl font-bold text-[color:var(--cl-tertiary)]">CineLog</h1>
+      <div class="flex items-center gap-3">
+        <!-- ouvre / ferme le panneau Watchlist -->
+        <UButton :class="button" @click="showWatchlist = !showWatchlist">Watchlist</UButton>
+        <h1 class="text-2xl font-bold text-[color:var(--cl-tertiary)]">CineLog</h1>
+      </div>
       <span>{{ pseudo }}</span>
     </header>
-<!-- <main> comme un div juste le sens un peu comme un commentaire -->
-    <main ref="chat" class="flex-1 overflow-y-auto p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div class="max-w-4xl mx-auto flex flex-col gap-4">
+    <div class="flex-1 flex min-h-0">
+      <!-- Panneau qui coulisse aside comme main juste le sens c'est comme div-->
+      <aside class="shrink-0 overflow-hidden transition-all duration-300 bg-[color:var(--cl-secondary)]"
+             :class="showWatchlist ? 'w-[45vw] border-r border-[color:var(--cl-quaternary)]' : 'w-0'">
+        <div class="w-[45vw] h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <WatchlistPage :key="watchlistRefresh" />
+        </div>
+      </aside>
 
-        <UButton v-if="hasMore" size="sm" class="self-center" :class="button" @click="onLoadMore">
-          Charger les messages precedents
-        </UButton>
-        <p v-if="!items.length && !sending" class="text-center opacity-70">
-          Demande-moi un film, une serie, une recommandation... ("tu sais faire quoi ?")
-        </p>
+      <div class="flex-1 flex flex-col min-w-0">
+        <!-- <main> comme un div juste le sens un peu comme un commentaire -->
+        <main ref="chat" class="flex-1 overflow-y-auto p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div class="max-w-4xl mx-auto flex flex-col gap-4">
 
-        <!-- Afficher les messages  -->
-        <template v-for="(item, i) in items" :key="i">
-                  <!-- Afficher les messages droite USER -->
-          <div v-if="item.role === 'USER'"
-               class="self-end max-w-[80%] rounded-lg px-4 py-2 bg-[color:var(--cl-tertiary)] text-[color:var(--cl-white)]">
-            {{ item.text }}
-          </div>
-          <div v-else class="self-start rounded-lg px-4 py-2 flex flex-col gap-1" :class="[card, item.response.titles.length ? 'max-w-full' : 'max-w-[80%]']">
-            <!-- Afficher message gauche LLM-->
-            <p v-for="(line, j) in item.response.messages" :key="j" class="whitespace-pre-line">{{ line }}</p>
+            <UButton v-if="hasMore" size="sm" class="self-center" :class="button" @click="onLoadMore">
+              Charger les messages precedents
+            </UButton>
+            <p v-if="!items.length && !sending" class="text-center opacity-70">
+              Demande-moi un film, une serie, une recommandation... ("tu sais faire quoi ?")
+            </p>
 
-            <TitleDetails v-if="item.response.titles.length === 1" :title="item.response.titles[0]!" class="mt-2" />
-            <div v-else-if="item.response.titles.length" class="mt-2 flex flex-wrap gap-2">
-              <UCard v-for="t in item.response.titles" :key="t.id" class="w-36" :class="titleCard" :ui="{ body: 'p-2 sm:p-2' }">
-                <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
-                <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
-                <p class="text-xs opacity-70">
-                  {{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}<template v-if="t.imdbRating"> · {{ t.imdbRating }}/10</template>
-                </p>
-              </UCard>
+            <!-- Afficher les messages  -->
+            <template v-for="(item, i) in items" :key="i">
+                      <!-- Afficher les messages droite USER -->
+              <div v-if="item.role === 'USER'"
+                   class="self-end max-w-[80%] rounded-lg px-4 py-2 bg-[color:var(--cl-tertiary)] text-[color:var(--cl-white)]">
+                {{ item.text }}
+              </div>
+              <div v-else class="self-start rounded-lg px-4 py-2 flex flex-col gap-1" :class="[card, item.response.titles.length ? 'max-w-full' : 'max-w-[80%]']">
+                <!-- Afficher message gauche LLM-->
+                <p v-for="(line, j) in item.response.messages" :key="j" class="whitespace-pre-line">{{ line }}</p>
+
+                <TitleDetails v-if="item.response.titles.length === 1" :title="item.response.titles[0]!" class="mt-2" />
+                <div v-else-if="item.response.titles.length" class="mt-2 flex flex-wrap gap-2">
+                  <UCard v-for="t in item.response.titles" :key="t.id" class="w-36" :class="titleCard" :ui="{ body: 'p-2 sm:p-2' }">
+                    <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
+                    <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
+                    <p class="text-xs opacity-70">
+                      {{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}<template v-if="t.imdbRating"> · {{ t.imdbRating }}/10</template>
+                    </p>
+                  </UCard>
+                </div>
+              </div>
+            </template>
+
+            <div v-if="sending" class="self-start rounded-lg px-4 py-2 flex items-center gap-2" :class="card">
+              <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
+              L'assistant cherche…
             </div>
           </div>
-        </template>
+        </main>
 
-        <div v-if="sending" class="self-start rounded-lg px-4 py-2 flex items-center gap-2" :class="card">
-          <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
-          L'assistant cherche…
-        </div>
-      </div>
-    </main>
+        <!-- Popup de choix  -->
+        <UModal
+          :open="pending.length > 0"
+          :title="pending[0]?.kind === 'PERSON' ? 'Choix : plusieurs personnes portent ce nom' : 'Choix : plusieurs titres correspondent'"
+          description="Clique sur celui que tu veux."
+          :ui="{
+            content: 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] ring-[color:var(--cl-quaternary)] shadow-[8px_8px_0_var(--cl-quaternary)] divide-[color:var(--cl-quaternary)] sm:max-w-3xl',
+            title: 'text-xl font-bold text-[color:var(--cl-tertiary)]',
+            description: 'text-[color:var(--cl-quaternary)] opacity-70',
+            close: 'text-[color:var(--cl-quaternary)]'
+          }"
+          @update:open="onCloseChoice"
+        >
+          <template #body>
+            <!-- Choix d'un titre -->
+            <div v-if="pending[0]?.kind === 'TITLE'" class="flex justify-center gap-2 overflow-x-auto">
+              <UButton
+                v-for="t in pending[0].choice.candidates" :key="t.id" variant="ghost"
+                class="w-32 shrink-0 flex-col items-stretch p-2 text-left text-[color:var(--cl-quaternary)] hover:bg-[color:var(--cl-primary)]"
+                @click="onChooseTitle(pending[0].choice, t.id)"
+              >
+                <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
+                <span class="text-sm font-bold truncate">{{ t.title }}</span>
+                <span class="text-xs opacity-70">{{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}</span>
+              </UButton>
+            </div>
 
-    <!-- Popup de choix  -->
-    <UModal
-      :open="pending.length > 0"
-      :title="pending[0]?.kind === 'PERSON' ? 'Choix : plusieurs personnes portent ce nom' : 'Choix : plusieurs titres correspondent'"
-      description="Clique sur celui que tu veux."
-      :ui="{
-        content: 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] ring-[color:var(--cl-quaternary)] shadow-[8px_8px_0_var(--cl-quaternary)] divide-[color:var(--cl-quaternary)] sm:max-w-3xl',
-        title: 'text-xl font-bold text-[color:var(--cl-tertiary)]',
-        description: 'text-[color:var(--cl-quaternary)] opacity-70',
-        close: 'text-[color:var(--cl-quaternary)]'
-      }"
-      @update:open="onCloseChoice"
-    >
-      <template #body>
-        <!-- Choix d'un titre -->
-        <div v-if="pending[0]?.kind === 'TITLE'" class="flex justify-center gap-2 overflow-x-auto">
-          <UButton
-            v-for="t in pending[0].choice.candidates" :key="t.id" variant="ghost"
-            class="w-32 shrink-0 flex-col items-stretch p-2 text-left text-[color:var(--cl-quaternary)] hover:bg-[color:var(--cl-primary)]"
-            @click="onChooseTitle(pending[0].choice, t.id)"
-          >
-            <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
-            <span class="text-sm font-bold truncate">{{ t.title }}</span>
-            <span class="text-xs opacity-70">{{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}</span>
-          </UButton>
-        </div>
-
-        <!-- Choix d'une personne-->
-        <div v-else-if="pending[0]?.kind === 'PERSON'" class="flex justify-center gap-2 overflow-x-auto">
-          <UButton
-            v-for="p in pending[0].choice.candidates" :key="p.id" variant="ghost"
-            class="w-32 shrink-0 flex-col items-stretch p-2 text-left text-[color:var(--cl-quaternary)] hover:bg-[color:var(--cl-primary)]"
-            @click="onChoosePerson(p.id)"
-          >
-            <TitlePoster :url="p.knownFor.posterUrl" :title="p.knownFor.title" class="w-full aspect-[2/3]" />
-            <span class="text-sm font-bold truncate">{{ p.name }}</span>
-            <span class="text-xs opacity-70 truncate">connu pour {{ p.knownFor.title }}</span>
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+            <!-- Choix d'une personne-->
+            <div v-else-if="pending[0]?.kind === 'PERSON'" class="flex justify-center gap-2 overflow-x-auto">
+              <UButton
+                v-for="p in pending[0].choice.candidates" :key="p.id" variant="ghost"
+                class="w-32 shrink-0 flex-col items-stretch p-2 text-left text-[color:var(--cl-quaternary)] hover:bg-[color:var(--cl-primary)]"
+                @click="onChoosePerson(p.id)"
+              >
+                <TitlePoster :url="p.knownFor.posterUrl" :title="p.knownFor.title" class="w-full aspect-[2/3]" />
+                <span class="text-sm font-bold truncate">{{ p.name }}</span>
+                <span class="text-xs opacity-70 truncate">connu pour {{ p.knownFor.title }}</span>
+              </UButton>
+            </div>
+          </template>
+        </UModal>
 
    
-    <footer class="p-4 border-t border-[color:var(--cl-quaternary)]">
-      <p v-if="error" class="max-w-4xl mx-auto mb-2 text-sm text-[color:var(--cl-error)]">{{ error }}</p>
-      <form class="max-w-4xl mx-auto flex gap-3" @submit.prevent="onSend">
-        <UInput v-model="prompt" placeholder="Ecris ta demande..." maxlength="500" class="flex-1"
-                :disabled="sending" :ui="{ base: input }" />
-        <UButton type="submit" :class="button" :disabled="sending || !prompt.trim()">Envoyer</UButton>
-      </form>
-    </footer>
+        <footer class="p-4 border-t border-[color:var(--cl-quaternary)]">
+          <p v-if="error" class="max-w-4xl mx-auto mb-2 text-sm text-[color:var(--cl-error)]">{{ error }}</p>
+          <form class="max-w-4xl mx-auto flex gap-3" @submit.prevent="onSend">
+            <UInput v-model="prompt" placeholder="Ecris ta demande..." maxlength="500" class="flex-1"
+                    :disabled="sending" :ui="{ base: input }" />
+            <UButton type="submit" :class="button" :disabled="sending || !prompt.trim()">Envoyer</UButton>
+          </form>
+        </footer>
+      </div>
+    </div>
   </div>
 </template>
