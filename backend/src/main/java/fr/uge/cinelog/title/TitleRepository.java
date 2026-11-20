@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import fr.uge.cinelog.title.model.Title;
-import fr.uge.cinelog.title.model.TitlePersonId;
 import fr.uge.cinelog.title.model.TitleType;
 
 
@@ -27,14 +26,6 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
 			order by t.imdbVotes desc nulls last, t.id
 			""")
 	List<Title> findByPerson(@Param("personId") long personId, Limit limit);
-
-	// Crédits d'une personne (titre + rôle), lus dans l'index de title_person sans charger les titres.
-	@Query("""
-			select tp.id
-			from TitlePerson tp
-			where tp.person.id = :personId
-			""")
-	List<TitlePersonId> findCreditIdsByPerson(@Param("personId") long personId);
 
 	// Id, nom et votes de tous les titres, sans le reste de la ligne. QUAND : démarrage (TitleNameIndex).
 	@Query("select new fr.uge.cinelog.title.TitleName(t.id, t.title, t.imdbVotes) from Title t")

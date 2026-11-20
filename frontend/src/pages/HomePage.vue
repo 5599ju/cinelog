@@ -317,7 +317,9 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
                      aria-label="Fermer" @click="closeDetails" />
           </div>
           <!-- on navigue entre les deux fiches : chaque clic empile une fiche -->
-          <TitleDetailsMovie v-if="selected.kind === 'MOVIE'" :title="selected.title" @actor="openActor" />
+          <!-- @watchlist : la fiche a ajoute, change ou note un titre, on recharge la watchlist -->
+          <TitleDetailsMovie v-if="selected.kind === 'MOVIE'" :title="selected.title" @actor="openActor"
+                             @watchlist="watchlistRefresh++" />
           <TitleDetailsActor v-else :id="selected.id" :name="selected.name" @movie="openMovieFromSheet" />
         </div>
       </aside>

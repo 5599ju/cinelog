@@ -3,6 +3,13 @@ import type { User } from './user'
 import type { TitleDto } from './assistant'
 
 export type WatchlistStatus = 'TO_WATCH' | 'WATCHING' | 'WATCHED'
+
+// Les statuts dans l'ordre affiche, avec leur libelle (watchlist et fiche d'un titre)
+export const STATUSES: { value: WatchlistStatus, label: string }[] = [
+  { value: 'TO_WATCH', label: 'À voir' },
+  { value: 'WATCHING', label: 'En cours' },
+  { value: 'WATCHED', label: 'Vu' },
+]
 export type TitleType = 'MOVIE' | 'SERIE'
 
 /** Miroir du record Java WatchlistDto */
@@ -74,15 +81,7 @@ export function getTitle(id: number): Promise<TitleDto> {
   return getJson<TitleDto>(`/api/titles/${id}`)
 }
 
-export type PersonRole = 'ACTOR' | 'DIRECTOR'
-
-/** Miroir du record Java PersonCreditDto : un titre de la personne et ce qu'elle y a fait */
-export interface PersonCredit {
-  title: TitleResult
-  roles: PersonRole[]
-}
-
-// Titres d'une personne (acteur ou realisateur) avec son role dans chacun, les plus votes d'abord
-export function personTitles(personId: number): Promise<PersonCredit[]> {
-  return getJson<PersonCredit[]>(`/api/persons/${personId}/titles`)
+// Titres d'une personne (acteur ou realisateur), les plus votes d'abord
+export function personTitles(personId: number): Promise<TitleResult[]> {
+  return getJson<TitleResult[]>(`/api/persons/${personId}/titles`)
 }

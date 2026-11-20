@@ -5,14 +5,9 @@ import { getPseudo } from '../composables/session'
 import TitlePoster from '../components/TitlePoster.vue'
 import {
   addToWatchlist, changeStatus, changeWatchedDate, getUserId, listWatchlist, rate, removeFromWatchlist, searchTitles,
-  type TitleResult, type WatchlistEntry, type WatchlistStatus
+  STATUSES, type TitleResult, type WatchlistEntry, type WatchlistStatus
 } from '../api/watchlist'
 
-const STATUSES: { value: WatchlistStatus, label: string }[] = [
-  { value: 'TO_WATCH', label: 'À voir' },
-  { value: 'WATCHING', label: 'En cours' },
-  { value: 'WATCHED', label: 'Vu' },
-]
 const statusLabel = (s: WatchlistStatus) => STATUSES.find(x => x.value === s)!.label
 
 const router = useRouter()

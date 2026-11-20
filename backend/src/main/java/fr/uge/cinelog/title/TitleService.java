@@ -1,6 +1,5 @@
 package fr.uge.cinelog.title;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -14,9 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import fr.uge.cinelog.person.model.PersonRole;
 import fr.uge.cinelog.title.model.Title;
-import fr.uge.cinelog.title.model.TitlePersonId;
 
 // Transactional(readOnly = true): transaction en lecture seule pour éviter le dirty checking
 @Service
@@ -83,15 +80,10 @@ public class TitleService {
 		return containing(text, MAX_SEARCH_RESULTS);
 	}
 
-	// Tous les titres d'une personne, les plus votés d'abord, chacun avec son rôle. QUAND : fiche personne.
-	// Deux requêtes rapides (titres, puis rôles) plutôt qu'une jointure que H2 exécute mal.
-	public List<TitlePersonDto> creditsOf(long personId) {
-		// titre -> rôles de la personne dans ce titre (EnumSet : ACTOR avant DIRECTOR, sans doublon)
-		var roles = titleRepository.findCreditIdsByPerson(personId).stream()
-				.collect(Collectors.groupingBy(TitlePersonId::titleId, Collectors.mapping(TitlePersonId::role,
-						Collectors.toCollection(() -> EnumSet.noneOf(PersonRole.class)))));
+	// Tous les titres d'une personne, les plus votés d'abord. QUAND : fiche personne.
+	public List<TitleSummaryDto> titlesOf(long personId) {
 		return titleRepository.findByPerson(personId, Limit.unlimited()).stream()
-				.map(t -> new TitlePersonDto(TitleSummaryDto.from(t), List.copyOf(roles.get(t.getId()))))
+				.map(TitleSummaryDto::from)
 				.toList();
 	}
 
