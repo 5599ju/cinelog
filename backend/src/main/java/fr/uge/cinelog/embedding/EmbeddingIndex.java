@@ -1,5 +1,6 @@
 package fr.uge.cinelog.embedding;
 
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -10,13 +11,10 @@ import java.util.function.Predicate;
 
 import org.springframework.stereotype.Component;
 
-// Tous les vecteurs des titres en mémoire, pour comparer une recherche à tout le catalogue sans relire la base.
-// Recherche exhaustive : un produit scalaire par titre, quelques dizaines de millisecondes pour 190 000 titres.
-// Thread-safe : la tâche de fond ajoute des vecteurs pendant que des recherches lisent l'index.
-// Chaque tableau est copié à l'entrée et n'est plus jamais modifié ensuite.
+// Tous les vecteurs des titres en mémoire, pour comparer une recherche à tout le catalogue sans relire la base
 @Component
 public final class EmbeddingIndex {
-	// Titre trouvé et sa similarité avec la recherche
+
 	public record Match(long titleId, double score) {}
 
 	private final int dimensions;
@@ -29,7 +27,7 @@ public final class EmbeddingIndex {
 
 	public void put(long titleId, float[] vector) {
 		checkDimensions(vector);
-		vectors.put(titleId, vector.clone());
+		vectors.put(titleId, Arrays.copyOf(vector, vector.length));
 	}
 
 	public int size() {
@@ -48,7 +46,7 @@ public final class EmbeddingIndex {
 		if (max < 1) {
 			throw new IllegalArgumentException("max doit être >= 1 : " + max);
 		}
-		// Tas des max meilleurs, le moins bon en tête : un titre n'y entre que s'il fait mieux
+		// Tas des max meilleurs, le min est à la racine : un titre n'y entre que s'il fait mieux
 		var best = new PriorityQueue<Match>(max, Comparator.comparingDouble(Match::score));
 		vectors.forEach((titleId, vector) -> {
 			if (!keep.test(titleId)) {

@@ -16,10 +16,7 @@ import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.title.model.Title;
 
 // Textes donnés au modèle et recherche par le sens.
-// EmbeddingGemma attend un préfixe qui dit ce que représente le texte : sans lui, les
-// vecteurs d'une question et des synopsis se comparent moins bien.
-// Pas de transaction sur toute la classe : un calcul de vecteur (environ 170 ms) n'a pas besoin
-// de garder une connexion à la base ouverte.
+// EmbeddingGemma attend un préfixe title: ... | text: ... 
 @Service
 public class EmbeddingService {
 	private static final String QUERY_PREFIX = "task: search result | query: ";

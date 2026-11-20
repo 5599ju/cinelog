@@ -16,7 +16,7 @@ type ChatItem =
   | { role: 'USER', text: string }
   | { role: 'ASSISTANT', response: AssistantResponse }
 
-// Un choix qui attend l'utilisateur (affiche dans la popup) : des titres ou des personnes
+// Un choix qui attend l'utilisateur (affiche dans le chat, apres la question) : des titres ou des personnes
 type Pending =
   | { kind: 'TITLE', choice: Choice }
   | { kind: 'PERSON', choice: PersonChoice }
@@ -35,7 +35,7 @@ const hasMore = ref(false)                 // si il faut montrer lme boutton " C
 const selected = ref<{ kind: 'MOVIE', title: TitleDto } | { kind: 'ACTOR', id: number, name: string } | null>(null)
 const showWatchlist = ref(false)          // panneau Watchlist ouvert ou ferme
 const watchlistRefresh = ref(0)            // +1 apres chaque reponse : la page Watchlist est recreee (rechargee)
-const pending = ref<Pending[]>([])         // choix a faire, la popup montre le premier
+const pending = ref<Pending[]>([])         // choix a faire, le chat montre le premier
 const chat = ref<HTMLElement | null>(null) // zone des messages pour le bouger que lui et pas le reste de la page comme header par exemple ou zone d'ecriture
 
 // Lance un appel au back et affiche son message d'erreur s'il echoue
@@ -81,8 +81,8 @@ onMounted(async () => {
 
 const onLoadMore = () => run(() => loadPage(oldestId.value!))
 
-// Attend la reponse de l'assistant (spinner), l'ajoute au chat et met ses choix dans la file de la popup.
-// call = l'appel au back : ask (message tape), choose ou choosePerson (clic dans la popup)
+// Attend la reponse de l'assistant (spinner), l'ajoute au chat et met ses choix dans la file (affichee dans le chat).
+// call = l'appel au back : ask (message tape), choose ou choosePerson (clic sur un choix du chat)
 async function answer(call: () => Promise<AssistantResponse>) {
   sending.value = true
   await scrollToBottom()
@@ -109,7 +109,7 @@ const onSend = () => run(async () => {
   await answer(() => ask(userId!, text))
 })
 
-// Clic sur un titre ou une personne de la popup  on retire ce choix de la file puis on envoie
+// Clic sur un titre ou une personne propose dans le chat : on retire ce choix de la file puis on envoie
 const onChooseTitle = (choice: Choice, titleId: number) => run(async () => {
   pending.value = pending.value.slice(1)
   await answer(() => choose(userId!, choice.action, titleId))
@@ -139,9 +139,9 @@ function toggleWatchlist() {
   if (showWatchlist.value) selected.value = null
 }
 
-// Croix de la popup on abandonne tous les choix en attente
-function onCloseChoice(open: boolean) {
-  if (!open) pending.value = []
+// Bouton "Ignorer" : on abandonne tous les choix en attente
+function onSkipChoices() {
+  pending.value = []
 }
 
 const card = 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] border border-[color:var(--cl-quaternary)] shadow-[4px_4px_0_var(--cl-quaternary)]'
@@ -164,8 +164,8 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
     <div class="flex-1 flex min-h-0">
       <!-- Panneau qui coulisse aside comme main juste le sens c'est comme div-->
       <aside class="shrink-0 overflow-hidden transition-all duration-300 bg-[color:var(--cl-secondary)]"
-             :class="showWatchlist ? 'w-[45vw] border-r border-[color:var(--cl-quaternary)]' : 'w-0'">
-        <div class="w-[45vw] h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+             :class="showWatchlist ? 'w-[40vw] border-r border-[color:var(--cl-quaternary)]' : 'w-0'">
+        <div class="w-[40vw] h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <WatchlistPage :key="watchlistRefresh" />
         </div>
       </aside>
@@ -211,6 +211,37 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
               </div>
             </template>
 
+            <!-- Choix en attente : affiche dans le chat, juste apres la question de l'assistant (le premier de la file) -->
+            <div v-if="pending.length && !sending" class="self-start max-w-full rounded-lg px-4 py-2 flex flex-col gap-2" :class="card">
+              <p class="font-bold text-[color:var(--cl-tertiary)]">
+                {{ pending[0]?.kind === 'PERSON' ? 'Plusieurs personnes portent ce nom' : 'Plusieurs titres correspondent' }} : clique sur celui que tu veux.
+              </p>
+
+              <!-- Choix d'un titre -->
+              <div v-if="pending[0]?.kind === 'TITLE'" class="flex flex-wrap gap-2">
+                <UCard v-for="t in pending[0].choice.candidates" :key="t.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
+                       :ui="{ body: 'p-2 sm:p-2' }" @click="onChooseTitle(pending[0].choice, t.id)">
+                  <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
+                  <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
+                  <p class="text-xs opacity-70">{{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}</p>
+                </UCard>
+              </div>
+
+              <!-- Choix d'une personne -->
+              <div v-else-if="pending[0]?.kind === 'PERSON'" class="flex flex-wrap gap-2">
+                <UCard v-for="p in pending[0].choice.candidates" :key="p.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
+                       :ui="{ body: 'p-2 sm:p-2' }" @click="onChoosePerson(p.id)">
+                  <TitlePoster :url="p.knownFor.posterUrl" :title="p.knownFor.title" class="w-full aspect-[2/3]" />
+                  <p class="mt-2 text-sm font-bold truncate" :title="p.name">{{ p.name }}</p>
+                  <p class="text-xs opacity-70 truncate">connu pour {{ p.knownFor.title }}</p>
+                </UCard>
+              </div>
+
+              <UButton size="sm" variant="ghost" class="self-start underline text-[color:var(--cl-quaternary)]" @click="onSkipChoices">
+                Ignorer
+              </UButton>
+            </div>
+
             <div v-if="sending" class="self-start rounded-lg px-4 py-2 flex items-center gap-2" :class="card">
               <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
               L'assistant cherche…
@@ -218,47 +249,6 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
           </div>
         </main>
 
-        <!-- Popup de choix  -->
-        <UModal
-          :open="pending.length > 0"
-          :title="pending[0]?.kind === 'PERSON' ? 'Choix : plusieurs personnes portent ce nom' : 'Choix : plusieurs titres correspondent'"
-          description="Clique sur celui que tu veux."
-          :ui="{
-            content: 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] ring-[color:var(--cl-quaternary)] shadow-[8px_8px_0_var(--cl-quaternary)] divide-[color:var(--cl-quaternary)] sm:max-w-3xl',
-            title: 'text-xl font-bold text-[color:var(--cl-tertiary)]',
-            description: 'text-[color:var(--cl-quaternary)] opacity-70',
-            close: 'text-[color:var(--cl-quaternary)]'
-          }"
-          @update:open="onCloseChoice"
-        >
-          <template #body>
-            <!-- Choix d'un titre -->
-            <div v-if="pending[0]?.kind === 'TITLE'" class="flex justify-center gap-2 overflow-x-auto">
-              <UButton
-                v-for="t in pending[0].choice.candidates" :key="t.id" variant="ghost"
-                class="w-32 shrink-0 flex-col items-stretch p-2 text-left text-[color:var(--cl-quaternary)] hover:bg-[color:var(--cl-primary)]"
-                @click="onChooseTitle(pending[0].choice, t.id)"
-              >
-                <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
-                <span class="text-sm font-bold truncate">{{ t.title }}</span>
-                <span class="text-xs opacity-70">{{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}</span>
-              </UButton>
-            </div>
-
-            <!-- Choix d'une personne-->
-            <div v-else-if="pending[0]?.kind === 'PERSON'" class="flex justify-center gap-2 overflow-x-auto">
-              <UButton
-                v-for="p in pending[0].choice.candidates" :key="p.id" variant="ghost"
-                class="w-32 shrink-0 flex-col items-stretch p-2 text-left text-[color:var(--cl-quaternary)] hover:bg-[color:var(--cl-primary)]"
-                @click="onChoosePerson(p.id)"
-              >
-                <TitlePoster :url="p.knownFor.posterUrl" :title="p.knownFor.title" class="w-full aspect-[2/3]" />
-                <span class="text-sm font-bold truncate">{{ p.name }}</span>
-                <span class="text-xs opacity-70 truncate">connu pour {{ p.knownFor.title }}</span>
-              </UButton>
-            </div>
-          </template>
-        </UModal>
 
    
         <footer class="p-4 border-t border-[color:var(--cl-quaternary)]">

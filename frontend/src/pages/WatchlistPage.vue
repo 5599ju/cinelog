@@ -111,7 +111,8 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 </script>
 
 <template>
-  <div class="min-h-screen p-4 flex flex-col gap-6 max-w-5xl mx-auto text-[color:var(--cl-quaternary)]">
+  <!-- @container : les colonnes dependent de la largeur du panneau, pas de celle de l'ecran -->
+  <div class="@container min-h-screen p-4 flex flex-col gap-6 max-w-5xl mx-auto text-[color:var(--cl-quaternary)]">
     <UCard :class="card">
       <form class="flex flex-col sm:flex-row gap-3" @submit.prevent="onSearch">
         <UInput v-model="query" placeholder="Rechercher un titre" class="flex-1" :ui="{ base: input }" />
@@ -142,18 +143,20 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
     <p v-if="loading">Chargement…</p>
     <p v-else-if="!shown.length" class="opacity-70">Rien ici pour l'instant.</p>
 
-    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      <UCard v-for="e in shown" :key="e.titleId" :class="card">
-        <div class="flex gap-4">
-          <TitlePoster :url="e.posterUrl" :title="e.title" class="w-20 h-30 shrink-0" />
+    <!-- Hauteur fixe (h-60) : tous les blocs ont la meme taille, quel que soit le statut ou la longueur du titre -->
+    <div class="grid gap-4 grid-cols-2 @2xl:grid-cols-3">
+      <UCard v-for="e in shown" :key="e.titleId" class="h-60 overflow-hidden" :class="card" :ui="{ body: 'p-3 sm:p-3 h-full flex flex-col' }">
+        <div class="flex gap-3">
+          <TitlePoster :url="e.posterUrl" :title="e.title" class="w-14 h-21 shrink-0" />
 
-          <div class="flex flex-col gap-2 min-w-0 flex-1">
-            <h2 class="font-bold truncate" :title="e.title">{{ e.title }}</h2>
-            <p class="text-sm opacity-70">{{ e.releaseYear ?? '?' }} · {{ e.type === 'MOVIE' ? 'Film' : 'Série' }}</p>
+          <div class="flex flex-col gap-1.5 min-w-0 flex-1">
+            <!-- toujours 2 lignes reservees ([2lh]) : un titre court ou long prend la meme place -->
+            <h2 class="font-bold text-sm leading-tight h-[2lh] line-clamp-2 break-words" :title="e.title">{{ e.title }}</h2>
+            <p class="text-xs opacity-70">{{ e.releaseYear ?? '?' }} · {{ e.type === 'MOVIE' ? 'Film' : 'Série' }}</p>
 
             <select
               :value="e.status"
-              class="rounded px-2 py-1 bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]"
+              class="w-full rounded px-2 py-0.5 text-sm bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]"
               @change="onStatus(e, ($event.target as HTMLSelectElement).value as WatchlistStatus)"
             >
               <option v-for="s in STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option>
@@ -163,14 +166,14 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
               Vu le
               <input
                 type="date" :value="e.watchedAt?.slice(0, 10)" :max="today()"
-                class="rounded px-2 py-1 bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)] [color-scheme:dark]"
+                class="w-full rounded px-2 py-0.5 text-sm bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)] [color-scheme:dark]"
                 @change="onWatchedDate(e, ($event.target as HTMLInputElement).value)"
               />
             </label>
 
             <div v-if="e.status === 'WATCHED'" class="flex gap-1" aria-label="Note">
               <button
-                v-for="n in 5" :key="n" class="text-xl leading-none"
+                v-for="n in 5" :key="n" class="text-lg leading-none"
                 :class="(e.rating ?? 0) >= n ? 'text-[color:var(--cl-tertiary)]' : 'opacity-40'"
                 :title="`${n} / 5`" @click="onRate(e, n)"
               >★</button>
@@ -178,8 +181,9 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
           </div>
         </div>
 
-        <div class="mt-3 flex items-end justify-between gap-3 text-xs opacity-80">
-          <span class="min-w-0">
+        <!-- mt-auto : la ligne du bas reste collee en bas du bloc -->
+        <div class="mt-auto pt-2 flex items-end justify-between gap-3 text-xs opacity-80">
+          <span class="min-w-0 truncate">
             {{ statusLabel(e.status) }} · ajouté le {{ formatDate(e.addedAt) }}
           </span>
           <button class="shrink-0 underline hover:text-[color:var(--cl-error)]" @click="onRemove(e)">Retirer</button>
