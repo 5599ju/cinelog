@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import fr.uge.cinelog.person.model.PersonRole;
+import fr.uge.cinelog.title.model.Title;
 import fr.uge.cinelog.title.model.TitlePersonId;
 
 // Transactional(readOnly = true): transaction en lecture seule pour éviter le dirty checking
@@ -31,9 +32,11 @@ public class TitleService {
 	}
 
 	private final TitleRepository titleRepository;
+	private final TitleNameIndex nameIndex;
 
-	public TitleService(TitleRepository titleRepository) {
+	public TitleService(TitleRepository titleRepository, TitleNameIndex nameIndex) {
 		this.titleRepository = Objects.requireNonNull(titleRepository);
+		this.nameIndex = Objects.requireNonNull(nameIndex);
 	}
 
 	public Optional<TitleDto> findById(long id) {
@@ -57,10 +60,8 @@ public class TitleService {
 	//sinon on concaten les deux et envoi 5 titre pour que l'utilisateur choisit
 	public Candidates candidates(String name, int max) {
 		var text = name.strip(); //retire espace debut fin (trim)
-		// Limit est un objet spring pour dire "donne-moi au plus max lignes" et le of pour creer un objet Limit au lieu de faire new
-		var exact = titleRepository.findByTitleIgnoreCaseOrderByImdbVotesDesc(text, Limit.of(max)).stream()
-				.map(TitleSummaryDto::from)
-				.toList();
+		// noms cherches en memoire (TitleNameIndex), puis seuls les titres trouves sont lus en base
+		var exact = summaries(nameIndex.exact(text, max));
 		var approx = containing(text, max);
 		if (exact.isEmpty()) {
 			return new Candidates(false, approx);
@@ -107,7 +108,13 @@ public class TitleService {
 	}
 
 	private List<TitleSummaryDto> containing(String text, int max) {
-		return titleRepository.findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(text.strip(), Limit.of(max))
-				.stream().map(TitleSummaryDto::from).toList();
+		return summaries(nameIndex.containing(text, max));
+	}
+
+	// Les titres de ces ids, dans le meme ordre (findAllById ne garde pas l'ordre des ids).
+	private List<TitleSummaryDto> summaries(List<Long> ids) {
+		var byId = titleRepository.findAllById(ids).stream()
+				.collect(Collectors.toMap(Title::getId, TitleSummaryDto::from));
+		return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
 	}
 }

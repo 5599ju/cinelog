@@ -24,6 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -40,6 +42,8 @@ import java.util.function.Supplier;
 public class AssistantActionService {
     // Nombre de titres renvoyes par une recherche par description (SEARCH) pour embedding.
     private static final int SEARCH_RESULTS = 5;
+    // Date de visionnage dans les messages : 19/11/2026
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     // Titres proches demandes a l'embedding (deja filtres), parmi lesquels on garde les 5 mieux classes.
     private static final int SEARCH_POOL = 100;
     // Poids du bonus de popularite : rank = ressemblance + POPULARITY_WEIGHT * log10(votes).
@@ -116,9 +120,9 @@ public class AssistantActionService {
  //quand le titre est exact on execute l'action directment
     private ActionResult onResolvedTitle(long userId, AssistantAction action, TitleSummaryDto title) {
         return switch (action) {
-            case Add a -> add(userId, title, a.status());
+            case Add a -> add(userId, title, a.status(), a.watchedAt());
             case Remove _ -> remove(userId, title);
-            case ChangeStatus c -> changeStatus(userId, title, c.status());
+            case ChangeStatus c -> changeStatus(userId, title, c.status(), c.watchedAt());
             case Rate r -> rate(userId, title, r.rating());
             case Info _ -> info(title);
             case Similar s -> similar(title, s.filter());
@@ -140,9 +144,18 @@ public class AssistantActionService {
     }
 
     // ADD : ajoute le titre a la watchlist avec le statut demande (TO_WATCH par defaut, voir Add).
-    private ActionResult add(long userId, TitleSummaryDto title, WatchlistStatus status) {
+    private ActionResult add(long userId, TitleSummaryDto title, WatchlistStatus status, LocalDate watchedAt) {
         watchlistService.add(userId, title.id(), status);
-        return ActionResult.text(title.title() + " ajoute a ta watchlist.");
+        return ActionResult.text(title.title() + " ajoute a ta watchlist" + watchedOn(userId, title, watchedAt) + ".");
+    }
+
+    // Date de visionnage donnee par l'utilisateur : remplace celle du jour mise par le statut WATCHED.
+    private String watchedOn(long userId, TitleSummaryDto title, LocalDate watchedAt) {
+        if (watchedAt == null) {
+            return "";
+        }
+        watchlistService.changeWatchedDate(userId, title.id(), watchedAt);
+        return " (vu le " + watchedAt.format(DAY) + ")";
     }
 
     // REMOVE : retire le titre de la watchlist (404 si absent, transforme en message par safely).
@@ -152,9 +165,9 @@ public class AssistantActionService {
     }
 
     // CHANGE_STATUS : passe le titre en TO_WATCH, WATCHING ou WATCHED.
-    private ActionResult changeStatus(long userId, TitleSummaryDto title, WatchlistStatus status) {
+    private ActionResult changeStatus(long userId, TitleSummaryDto title, WatchlistStatus status, LocalDate watchedAt) {
         watchlistService.changeStatus(userId, title.id(), status);
-        return ActionResult.text(title.title() + " passe en " + status + ".");
+        return ActionResult.text(title.title() + " passe en " + status + watchedOn(userId, title, watchedAt) + ".");
     }
 
     // RATE : note le titre de 1 a 5 (409 si le titre n'est pas encore vu, voir WatchlistService.rate).

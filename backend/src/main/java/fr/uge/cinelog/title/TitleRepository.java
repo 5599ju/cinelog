@@ -36,11 +36,9 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
 			""")
 	List<TitlePersonId> findCreditIdsByPerson(@Param("personId") long personId);
 
-	// Titres dont le nom correspond au texte recherché, triés par nombre de votes IMDb décroissant, avec une limite de résultats	
-	List<Title> findByTitleIgnoreCaseOrderByImdbVotesDesc(String title, Limit limit);
-
-	// Titres contenant le texte, sans tenir compte de la casse, les plus connus d'abord
-	List<Title> findByTitleContainingIgnoreCaseOrderByImdbVotesDesc(String text, Limit limit);
+	// Id, nom et votes de tous les titres, sans le reste de la ligne. QUAND : démarrage (TitleNameIndex).
+	@Query("select new fr.uge.cinelog.title.TitleName(t.id, t.title, t.imdbVotes) from Title t")
+	List<TitleName> findAllNames();
 
 	// Ids des titres qui respectent tous les filtres donnes (un parametre null = pas de filtre).
 	@Query("""

@@ -7,6 +7,7 @@ import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
+import fr.uge.cinelog.assistant.models.Help;
 import fr.uge.cinelog.assistant.models.Unknown;
 import fr.uge.cinelog.chat.ChatDto.MessageDto;
 import fr.uge.cinelog.chat.ChatService;
@@ -14,6 +15,8 @@ import fr.uge.cinelog.chat.model.ChatRole;
 import fr.uge.cinelog.llm.LlmEngine;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
@@ -22,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -57,6 +61,13 @@ public class AssistantService {
         this.chatService = Objects.requireNonNull(chatService);
         this.systemPrompt = read(systemPrompt);
         this.grammar = read(grammar);
+    }
+
+    // Au demarrage, Qwen lit une premiere fois le prompt systeme (~40 s) en tache de fond :
+    // il reste dans le cache de llama.cpp et la premiere vraie question repond en quelques secondes.
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() {
+        Thread.ofVirtual().name("llm-warm-up").start(() -> llm.complete(systemPrompt, "aide", grammar));
     }
 
     public AssistantResponse ask(long userId, AssistantRequest request) {
@@ -109,14 +120,17 @@ public class AssistantService {
     }
         
 
+    // La date du jour sert a Qwen pour calculer watchedAt ("hier", "le 19/11").
+    // Elle est dans le message et pas dans le prompt systeme : celui-ci reste identique et donc en cache.
     private String withContext(long conversationId, String message) {
+        var today = "Date du jour : " + LocalDate.now() + "\n";
         var lines = chatService.recent(conversationId, CONTEXT_MESSAGES).stream()
                 .map(this::line)
                 .collect(Collectors.joining("\n"));
         if (lines.isEmpty()) {
-            return message;
+            return today + message;
         }
-        return "Conversation precedente :\n" + lines + "\n\nNouveau message : " + message;
+        return today + "Conversation precedente :\n" + lines + "\n\nNouveau message : " + message;
     }
 
     private String line(MessageDto message) {

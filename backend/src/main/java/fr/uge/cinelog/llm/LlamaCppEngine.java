@@ -23,7 +23,10 @@ public final class LlamaCppEngine implements LlmEngine, AutoCloseable {
         }
         var params = new ModelParameters();
         params.setModel(properties.modelPath().toString());
-        params.setCtxSize(properties.contextSize());
+        // Un slot par question traitee en meme temps : sinon llama.cpp n'en a qu'un et la 2e attend quand meme.
+        // Le contexte est partage entre les slots : chacun garde context-size tokens.
+        params.setParallel(properties.maxParallel());
+        params.setCtxSize(properties.contextSize() * properties.maxParallel());
         this.model = new LlamaModel(params);
         this.slots = new Semaphore(properties.maxParallel(), true);
     }
@@ -47,9 +50,13 @@ public final class LlamaCppEngine implements LlmEngine, AutoCloseable {
     }
 
     private String generate(String systemPrompt, String userMessage, String grammar) {
-        var params = new InferenceParameters(chatPrompt(systemPrompt, userMessage));
-        params.withTemperature(properties.temperature());
-        params.withNPredict(properties.maxTokens());
+        // InferenceParameters est immuable : chaque withXxx renvoie un nouvel objet, à récupérer
+        // cachePrompt : garde le prompt deja lu dans le cache du slot
+        // Le prompt systeme n'est relu qu'une fois, les questions suivantes ne lisent que la fin
+        var params = new InferenceParameters(chatPrompt(systemPrompt, userMessage))
+                .withTemperature(properties.temperature())
+                .withNPredict(properties.maxTokens())
+                .withCachePrompt(true);
         if (!grammar.isEmpty()) {//ce que l'ia doit respecter comme model
             params = params.withGrammar(grammar);
         }
