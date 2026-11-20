@@ -74,7 +74,15 @@ export function getTitle(id: number): Promise<TitleDto> {
   return getJson<TitleDto>(`/api/titles/${id}`)
 }
 
-// Titres d'une personne (acteur ou realisateur), les plus votes d'abord
-export function personTitles(personId: number): Promise<TitleResult[]> {
-  return getJson<TitleResult[]>(`/api/persons/${personId}/titles`)
+export type PersonRole = 'ACTOR' | 'DIRECTOR'
+
+/** Miroir du record Java PersonCreditDto : un titre de la personne et ce qu'elle y a fait */
+export interface PersonCredit {
+  title: TitleResult
+  roles: PersonRole[]
+}
+
+// Titres d'une personne (acteur ou realisateur) avec son role dans chacun, les plus votes d'abord
+export function personTitles(personId: number): Promise<PersonCredit[]> {
+  return getJson<PersonCredit[]>(`/api/persons/${personId}/titles`)
 }

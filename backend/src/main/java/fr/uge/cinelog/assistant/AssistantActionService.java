@@ -291,8 +291,7 @@ public class AssistantActionService {
 
     // Les 5 titres les plus connus de la personne (acteur ou realisateur).
     private ActionResult personTitles(long personId, String name) {
-        var titles = titleService.findByPerson(personId).stream()
-                .limit(SEARCH_RESULTS)
+        var titles = titleService.mostKnownTitles(personId, SEARCH_RESULTS).stream()
                 .map(title -> titleService.findById(title.id()))
                 .flatMap(Optional::stream)
                 .toList();

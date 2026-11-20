@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import fr.uge.cinelog.title.TitlePersonDto;
 import fr.uge.cinelog.title.TitleService;
-import fr.uge.cinelog.title.TitleSummaryDto;
 
 @RestController
 @RequestMapping("/api/persons")
@@ -36,9 +36,9 @@ public class PersonController {
 		return personService.findByName(name);
 	}
 
-	// GET /api/persons/634240/titles : titres auxquels la personne a participé, les plus votés d'abord
+	// GET /api/persons/634240/titles : titres de la personne avec son rôle dans chacun, les plus votés d'abord
 	@GetMapping("/{id}/titles")
-	public List<TitleSummaryDto> titles(@PathVariable long id) {
-		return titleService.findByPerson(id);
+	public List<TitlePersonDto> titles(@PathVariable long id) {
+		return titleService.creditsOf(id);
 	}
 }

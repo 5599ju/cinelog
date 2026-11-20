@@ -1,9 +1,11 @@
 package fr.uge.cinelog.title;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.data.domain.Limit;
@@ -11,6 +13,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import fr.uge.cinelog.person.model.PersonRole;
+import fr.uge.cinelog.title.model.TitlePersonId;
 
 // Transactional(readOnly = true): transaction en lecture seule pour éviter le dirty checking
 @Service
@@ -77,16 +82,28 @@ public class TitleService {
 		return containing(text, MAX_SEARCH_RESULTS);
 	}
 
-	// Version légère (TitleSummaryDto) : une liste, pas besoin des castings de chaque titre
-	public List<TitleSummaryDto> findByPerson(long personId) {
-		return titleRepository.findDistinctByCredits_Person_IdOrderByImdbVotesDesc(personId).stream()
+	// Tous les titres d'une personne, les plus votés d'abord, chacun avec son rôle. QUAND : fiche personne.
+	// Deux requêtes rapides (titres, puis rôles) plutôt qu'une jointure que H2 exécute mal.
+	public List<TitlePersonDto> creditsOf(long personId) {
+		// titre -> rôles de la personne dans ce titre (EnumSet : ACTOR avant DIRECTOR, sans doublon)
+		var roles = titleRepository.findCreditIdsByPerson(personId).stream()
+				.collect(Collectors.groupingBy(TitlePersonId::titleId, Collectors.mapping(TitlePersonId::role,
+						Collectors.toCollection(() -> EnumSet.noneOf(PersonRole.class)))));
+		return titleRepository.findByPerson(personId, Limit.unlimited()).stream()
+				.map(t -> new TitlePersonDto(TitleSummaryDto.from(t), List.copyOf(roles.get(t.getId()))))
+				.toList();
+	}
+
+	// Les max titres les plus votés d'une personne. QUAND : action PERSON de l'assistant.
+	public List<TitleSummaryDto> mostKnownTitles(long personId, int max) {
+		return titleRepository.findByPerson(personId, Limit.of(max)).stream()
 				.map(TitleSummaryDto::from)
 				.toList();
 	}
 
 	// Titre le plus vote d'une personne, vide si elle n'a aucun titre. QUAND : choix entre homonymes (PERSON).
 	public Optional<TitleSummaryDto> mostKnownTitle(long personId) {
-		return titleRepository.findFirstByCredits_Person_IdOrderByImdbVotesDesc(personId).map(TitleSummaryDto::from);
+		return mostKnownTitles(personId, 1).stream().findFirst();
 	}
 
 	private List<TitleSummaryDto> containing(String text, int max) {

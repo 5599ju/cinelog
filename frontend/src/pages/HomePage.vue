@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPseudo, getUserId } from '../composables/session'
 import TitlePoster from '../components/TitlePoster.vue'
@@ -21,6 +21,11 @@ type Pending =
   | { kind: 'TITLE', choice: Choice }
   | { kind: 'PERSON', choice: PersonChoice }
 
+// Une fiche du panneau de droite : un titre (TitleDetailsMovie) ou une personne (TitleDetailsActor)
+type Sheet =
+  | { kind: 'MOVIE', title: TitleDto }
+  | { kind: 'ACTOR', id: number, name: string }
+
 const router = useRouter()
 const pseudo = getPseudo()
 const userId = getUserId()
@@ -31,8 +36,11 @@ const sending = ref(false)                 // vrai pendant que l'assistant refle
 const error = ref('')
 const oldestId = ref<number | null>(null)  // id du plus ancien message charge (pour "Charger plus")
 const hasMore = ref(false)                 // si il faut montrer lme boutton " Charger les messages precedents"
-// ce qu'affiche le panneau de droite un film (TitleDetailsMovie), un acteur (TitleDetailsActor), ou rien (ferme)
-const selected = ref<{ kind: 'MOVIE', title: TitleDto } | { kind: 'ACTOR', id: number, name: string } | null>(null)
+// Fiches ouvertes dans le panneau de droite, de la plus ancienne a celle affichee (la derniere).
+// On empile a chaque clic (titre -> personne -> titre...), le bouton retour depile.
+const sheets = ref<Sheet[]>([])
+const selected = computed(() => sheets.value.at(-1) ?? null)  // fiche affichee, null si aucune
+const showDetails = ref(false)            // panneau de droite deplie ou replie (replie : les fiches sont gardees)
 const showWatchlist = ref(false)          // panneau Watchlist ouvert ou ferme
 const watchlistRefresh = ref(0)            // +1 apres chaque reponse : la page Watchlist est recreee (rechargee)
 const pending = ref<Pending[]>([])         // choix a faire, le chat montre le premier
@@ -120,23 +128,48 @@ const onChoosePerson = (personId: number) => run(async () => {
   await answer(() => choosePerson(userId!, personId))
 })
 
-// Clic sur un acteur dans la fiche d'un film  on affiche sa fiche
-function openActor(id: number, name: string) {
-  selected.value = { kind: 'ACTOR', id, name }
+// Affiche une fiche a droite et replie la watchlist pour garder de la place.
+// history = false : on repart de zero (clic dans le chat), true : on l'empile (clic dans une fiche, retour possible)
+function showSheet(sheet: Sheet, history: boolean) {
+  sheets.value = history ? [...sheets.value, sheet] : [sheet]
+  showDetails.value = true
+  showWatchlist.value = false
 }
 
-// Clic sur un titre (carte du chat ou titre d'un acteur) : on charge sa fiche complete au back
-// (elle contient les ids des acteurs, meme pour un ancien message de l'historique), puis on l'affiche
-// a droite et on ferme la watchlist pour garder de la place
-const openMovie = (titleId: number) => run(async () => {
-  selected.value = { kind: 'MOVIE', title: await getTitle(titleId) }
-  showWatchlist.value = false
-})
+// Clic sur un acteur ou un realisateur dans la fiche d'un titre : on empile sa fiche
+function openActor(id: number, name: string) {
+  showSheet({ kind: 'ACTOR', id, name }, true)
+}
 
-// Bouton Watchlist : ouvre / ferme le panneau de gauche, et ferme la fiche de droite s'il s'ouvre
+// Clic sur un titre : on charge sa fiche complete au back (elle contient les ids des acteurs,
+// meme pour un ancien message de l'historique). Depuis le chat on repart de zero, depuis une fiche on empile.
+const loadMovie = (titleId: number, history: boolean) => run(async () => {
+  showSheet({ kind: 'MOVIE', title: await getTitle(titleId) }, history)
+})
+const openMovie = (titleId: number) => loadMovie(titleId, false)
+const openMovieFromSheet = (titleId: number) => loadMovie(titleId, true)
+
+// Bouton retour : on revient a la fiche precedente
+function back() {
+  sheets.value = sheets.value.slice(0, -1)
+}
+
+// Croix : on ferme le panneau et on oublie ses fiches
+function closeDetails() {
+  sheets.value = []
+  showDetails.value = false
+}
+
+// Bouton Watchlist ou bord du panneau : ouvre / ferme le panneau de gauche, et replie celui de droite s'il s'ouvre
 function toggleWatchlist() {
   showWatchlist.value = !showWatchlist.value
-  if (showWatchlist.value) selected.value = null
+  if (showWatchlist.value) showDetails.value = false
+}
+
+// Bord du panneau de droite : le replie (les fiches sont gardees) ou le deplie, en repliant la watchlist
+function toggleDetails() {
+  showDetails.value = !showDetails.value
+  if (showDetails.value) showWatchlist.value = false
 }
 
 // Bouton "Ignorer" : on abandonne tous les choix en attente
@@ -147,6 +180,8 @@ function onSkipChoices() {
 const card = 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] border border-[color:var(--cl-quaternary)] shadow-[4px_4px_0_var(--cl-quaternary)]'
 const button = 'justify-center bg-[color:var(--cl-tertiary)] hover:bg-[color:var(--cl-tertiary-hover)] active:bg-[color:var(--cl-tertiary-active)] focus-visible:outline-[color:var(--cl-quaternary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]'
 const titleCard = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-quaternary)] ring-[color:var(--cl-quaternary)]'
+// petit onglet colle au bord d'un panneau, centre en hauteur, pour le deplier / replier
+const edge = 'absolute top-1/2 -translate-y-1/2 z-10 px-0.5 py-4 bg-[color:var(--cl-tertiary)] hover:bg-[color:var(--cl-tertiary-hover)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]'
 const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[color:var(--cl-quaternary)] focus-visible:ring-[color:var(--cl-quaternary)] placeholder:text-[color:var(--cl-white)]'
 // comme sa on vas mettre directement :class="input" pour eviter d'ecrire tout le css 
 </script>
@@ -170,7 +205,16 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
         </div>
       </aside>
 
-      <div class="flex-1 flex flex-col min-w-0">
+      <!-- relative : les onglets des bords se placent par rapport a cette colonne -->
+      <div class="relative flex-1 flex flex-col min-w-0">
+        <!-- bord gauche : deplie / replie la watchlist -->
+        <UButton :icon="showWatchlist ? 'i-lucide-chevron-left' : 'i-lucide-chevron-right'" size="xs"
+                 :class="[edge, 'left-0 rounded-l-none border-l-0']"
+                 :aria-label="showWatchlist ? 'Replier la watchlist' : 'Deplier la watchlist'" @click="toggleWatchlist" />
+        <!-- bord droit : deplie / replie la fiche (seulement s'il y a une fiche a montrer) -->
+        <UButton v-if="selected" :icon="showDetails ? 'i-lucide-chevron-right' : 'i-lucide-chevron-left'" size="xs"
+                 :class="[edge, 'right-0 rounded-r-none border-r-0']"
+                 :aria-label="showDetails ? 'Replier la fiche' : 'Deplier la fiche'" @click="toggleDetails" />
         <!-- <main> comme un div juste le sens un peu comme un commentaire -->
         <main ref="chat" class="flex-1 overflow-y-auto p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div class="max-w-4xl mx-auto flex flex-col gap-4">
@@ -263,12 +307,18 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 
       <!-- Fiche du titre clique -->
       <aside class="shrink-0 overflow-hidden transition-all duration-300 bg-[color:var(--cl-secondary)]"
-             :class="selected ? 'w-[45vw] border-l border-[color:var(--cl-quaternary)]' : 'w-0'">
+             :class="showDetails && selected ? 'w-[45vw] border-l border-[color:var(--cl-quaternary)]' : 'w-0'">
         <div v-if="selected" class="w-[45vw] h-full overflow-y-auto p-4 flex flex-col gap-4 text-[color:var(--cl-quaternary)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <UButton icon="i-lucide-x" variant="ghost" class="self-end text-[color:var(--cl-quaternary)]" @click="selected = null" />
-          <!-- on navigue entre les deux fiches  -->
+          <div class="flex items-center">
+            <!-- retour a la fiche precedente (s'il y en a une) -->
+            <UButton v-if="sheets.length > 1" icon="i-lucide-arrow-left" variant="ghost" class="text-[color:var(--cl-quaternary)]"
+                     aria-label="Fiche precedente" @click="back" />
+            <UButton icon="i-lucide-x" variant="ghost" class="ml-auto text-[color:var(--cl-quaternary)]"
+                     aria-label="Fermer" @click="closeDetails" />
+          </div>
+          <!-- on navigue entre les deux fiches : chaque clic empile une fiche -->
           <TitleDetailsMovie v-if="selected.kind === 'MOVIE'" :title="selected.title" @actor="openActor" />
-          <TitleDetailsActor v-else :id="selected.id" :name="selected.name" @movie="openMovie" />
+          <TitleDetailsActor v-else :id="selected.id" :name="selected.name" @movie="openMovieFromSheet" />
         </div>
       </aside>
     </div>
