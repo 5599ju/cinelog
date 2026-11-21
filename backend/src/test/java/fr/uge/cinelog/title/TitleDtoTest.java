@@ -13,7 +13,7 @@ import fr.uge.cinelog.title.model.TitleType;
 class TitleDtoTest {
 
 	private static TitleDto withGenres(List<String> genres) {
-		return new TitleDto(133093L, "tt0133093", "The Matrix", TitleType.MOVIE, 1999, 136, null, 8.7,
+		return new TitleDto(133093L, "tt0133093", "The Matrix", TitleType.MOVIE, 1999, 136, null, 8.7, null,
 				null, null, null, genres, List.of(), List.of(), List.of(), List.of());
 	}
 
@@ -34,7 +34,7 @@ class TitleDtoTest {
 	@Test
 	void shouldRejectNamesWithoutIds() {
 		assertThrows(IllegalArgumentException.class, () -> new TitleDto(133093L, "tt0133093", "The Matrix",
-				TitleType.MOVIE, 1999, 136, null, 8.7, null, null, null, List.of(), List.of(),
+				TitleType.MOVIE, 1999, 136, null, 8.7, null, null, null, null, List.of(), List.of(),
 				List.of("Keanu Reeves"), List.of(), List.of()));
 	}
 

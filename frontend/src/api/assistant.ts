@@ -16,14 +16,15 @@ export interface TitleDto {
   duration: number | null
   episodeCount: number | null
   imdbRating: number | null
+  imdbVotes: number | null
   synopsis: string | null
   posterUrl: string | null
   country: string | null
   genres: string[]
   directors: string[]
   actors: string[]
-  directorIds?: number[]   
-  actorIds?: number[]      
+  directorIds: number[]   
+  actorIds: number[]      
 }
 
 /** Action comprise par l'assistant (ADD, SIMILAR...) : le front ne la lit pas, il la renvoie telle quelle avec le choix */

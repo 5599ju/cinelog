@@ -8,7 +8,11 @@ import {
   STATUSES, type TitleResult, type WatchlistEntry, type WatchlistStatus
 } from '../api/watchlist'
 
-const statusLabel = (s: WatchlistStatus) => STATUSES.find(x => x.value === s)!.label
+const emit = defineEmits<{
+  movie: [titleId: number]   // clic sur un titre : HomePage ouvre sa fiche
+}>()
+
+const statusLabel =(s: WatchlistStatus) => STATUSES.find(x => x.value === s)!.label
 
 const router = useRouter()
 const pseudo = getPseudo()
@@ -115,7 +119,8 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
       </form>
       <ul v-if="results.length" class="mt-4 flex flex-col gap-2 max-h-80 overflow-y-auto pr-2">
         <li v-for="t in results" :key="t.id" class="flex items-center justify-between gap-3">
-          <span>{{ t.title }} <span class="opacity-70">({{ t.releaseYear ?? '?' }}, {{ t.type === 'MOVIE' ? 'film' : 'série' }}<template v-if="t.imdbRating">, {{ t.imdbRating }}/10</template>)</span></span>
+          <!-- clic sur le titre seulement (pas le li) : le bouton Ajouter n'ouvre pas la fiche -->
+          <span class="cursor-pointer hover:underline" @click="emit('movie', t.id)">{{ t.title }} <span class="opacity-70">({{ t.releaseYear ?? '?' }}, {{ t.type === 'MOVIE' ? 'film' : 'série' }}<template v-if="t.imdbRating">, {{ t.imdbRating }}/10</template>)</span></span>
           <UButton size="sm" :class="button" :disabled="inWatchlist(t.id)" @click="onAdd(t)">
             {{ inWatchlist(t.id) ? 'Ajouté' : 'Ajouter' }}
           </UButton>
@@ -142,11 +147,13 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
     <div class="grid gap-4 grid-cols-2 @2xl:grid-cols-3">
       <UCard v-for="e in shown" :key="e.titleId" class="h-60 overflow-hidden" :class="card" :ui="{ body: 'p-3 sm:p-3 h-full flex flex-col' }">
         <div class="flex gap-3">
-          <TitlePoster :url="e.posterUrl" :title="e.title" class="w-14 h-21 shrink-0" />
+          <!-- affiche et titre cliquables, pas toute la carte : le clic sur le select ou les etoiles remonterait jusqu'a elle -->
+          <TitlePoster :url="e.posterUrl" :title="e.title" class="w-14 h-21 shrink-0 cursor-pointer" @click="emit('movie', e.titleId)" />
 
           <div class="flex flex-col gap-1.5 min-w-0 flex-1">
             <!-- toujours 2 lignes reservees ([2lh]) : un titre court ou long prend la meme place -->
-            <h2 class="font-bold text-sm leading-tight h-[2lh] line-clamp-2 break-words" :title="e.title">{{ e.title }}</h2>
+            <h2 class="font-bold text-sm leading-tight h-[2lh] line-clamp-2 break-words cursor-pointer hover:underline" :title="e.title"
+                @click="emit('movie', e.titleId)">{{ e.title }}</h2>
             <p class="text-xs opacity-70">{{ e.releaseYear ?? '?' }} · {{ e.type === 'MOVIE' ? 'Film' : 'Série' }}</p>
 
             <select

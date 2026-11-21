@@ -201,7 +201,8 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
       <aside class="shrink-0 overflow-hidden transition-all duration-300 bg-[color:var(--cl-secondary)]"
              :class="showWatchlist ? 'w-[40vw] border-r border-[color:var(--cl-quaternary)]' : 'w-0'">
         <div class="w-[40vw] h-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <WatchlistPage :key="watchlistRefresh" />
+          <!-- @movie : clic sur un titre de la watchlist ou de la recherche, on ouvre sa fiche a droite -->
+          <WatchlistPage :key="watchlistRefresh" @movie="openMovie" />
         </div>
       </aside>
 

@@ -4,7 +4,7 @@ import TitlePoster from './TitlePoster.vue'
 import type { TitleDto } from '../api/assistant'
 import { getUserId } from '../composables/session'
 import {
-  addToWatchlist, changeStatus, listWatchlist, rate, STATUSES, type WatchlistEntry, type WatchlistStatus
+  addToWatchlist, changeStatus, listWatchlist, rate, removeFromWatchlist, STATUSES, type WatchlistEntry, type WatchlistStatus
 } from '../api/watchlist'
 
 const props = defineProps<{
@@ -51,6 +51,17 @@ const onAdd = (status: WatchlistStatus) => save(() => addToWatchlist(userId!, pr
 const onStatus = (status: WatchlistStatus) => save(() => changeStatus(userId!, props.title.id, status))
 const onRate = (stars: number) => save(() => rate(userId!, props.title.id, stars))
 
+// Retirer ne renvoie pas de ligne (pas de save) : la fiche revient aux boutons "Ajouter"
+const onRemove = () => run(async () => {
+  await removeFromWatchlist(userId!, props.title.id)
+  entry.value = null
+  emit('watchlist')
+})
+
+// Clic sur le statut actuel : on retire le titre ; sur un autre : on change le statut
+const onStatusClick = (status: WatchlistStatus) =>
+  entry.value?.status === status ? onRemove() : onStatus(status)
+
 const button = 'justify-center bg-[color:var(--cl-tertiary)] hover:bg-[color:var(--cl-tertiary-hover)] active:bg-[color:var(--cl-tertiary-active)] focus-visible:outline-[color:var(--cl-quaternary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]'
 
 // style d'un nom cliquable (lien souligne)
@@ -61,7 +72,7 @@ const MAX_ACTORS = 5
 function length(t: TitleDto): string {
   if (t.type === 'SERIE') return t.episodeCount ? `${t.episodeCount} épisodes` : ''
   if (!t.duration) return ''
-  return `${Math.floor(t.duration / 60)} h ${String(t.duration % 60).padStart(2, '0')}`
+  return `${Math.floor(t.duration / 60)} h ${String(t.duration % 60).padStart(2, '0')} min `
 }
 </script>
 
@@ -74,8 +85,10 @@ function length(t: TitleDto): string {
 
       <p class="opacity-70">
         {{ props.title.releaseYear ?? '?' }} · {{ props.title.type === 'MOVIE' ? 'Film' : 'Série' }}
-        <template v-if="length(props.title)"> · {{ length(props.title) }}</template>
-        <template v-if="props.title.imdbRating"> · {{ props.title.imdbRating }}/10</template>
+        <template v-if="length(props.title)"> · {{ length(props.title) }} <br> </template>
+        <template v-if="props.title.imdbRating"> Note IMDb: {{ props.title.imdbRating }}/10</template>
+        <!-- toLocaleString : 1 234 567 au lieu de 1234567 -->
+        <template v-if="props.title.imdbVotes"> · {{ props.title.imdbVotes.toLocaleString('fr-FR') }} votes</template>
       </p>
 
       <!-- Watchlist : pas encore ajoute -> un bouton par statut ; deja ajoute -> son statut, et la note s'il est vu -->
@@ -89,11 +102,12 @@ function length(t: TitleDto): string {
         <template v-else>
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-bold">Dans ma watchlist :</span>
-            <!-- le statut actuel est en couleur inversee, les autres le changent au clic -->
+            <!-- le statut actuel est en couleur inversee (un clic le retire), les autres le changent au clic -->
             <button
               v-for="s in STATUSES" :key="s.value" class="px-2 py-0.5 rounded border border-[color:var(--cl-quaternary)]"
               :class="entry.status === s.value ? 'bg-[color:var(--cl-quaternary)] text-[color:var(--cl-primary)]' : 'bg-[color:var(--cl-secondary)]'"
-              @click="entry.status !== s.value && onStatus(s.value)"
+              :title="entry.status === s.value ? 'Cliquer pour retirer de la watchlist' : ''"
+              @click="onStatusClick(s.value)"
             >{{ s.label }}</button>
           </div>
           <div v-if="entry.status === 'WATCHED'" class="flex items-center gap-2">
