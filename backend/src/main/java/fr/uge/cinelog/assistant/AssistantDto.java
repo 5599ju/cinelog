@@ -2,6 +2,7 @@ package fr.uge.cinelog.assistant;
 
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.title.TitleDto;
+import fr.uge.cinelog.title.TitleFilter;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import java.util.List;
 import java.util.Objects;
@@ -43,6 +44,14 @@ public final class AssistantDto {
             if (personId < 1) {
                 throw new IllegalArgumentException("personId doit etre >= 1");
             }
+        }
+    }
+
+    // ENTREE de POST /assistant/recommend-any, bouton "Ignorer" d'un choix RECOMMEND :
+    // {"filter":{"titleType":"MOVIE","genre":"Romance","country":null,"fromYear":null,"toYear":null}}
+    public record RecommendAnyRequest(TitleFilter filter) {
+        public RecommendAnyRequest {
+            filter = Objects.requireNonNullElse(filter, TitleFilter.NONE);
         }
     }
 

@@ -10,7 +10,6 @@ public record TitleDto(Long id, String imdbId, String title, TitleType type, Int
 		Integer duration, Integer episodeCount, Double imdbRating, Long imdbVotes, String synopsis, String posterUrl, String country,
 		List<String> genres, List<String> directors, List<String> actors, List<Long> directorIds, List<Long> actorIds) {
 
-	// Copie défensive : un record a toujours ses accesseurs, les listes doivent donc être non modifiables.
 	public TitleDto {
 		genres = List.copyOf(genres);
 		directors = List.copyOf(directors);

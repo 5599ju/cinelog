@@ -2,12 +2,13 @@
 
 CineLog est une application web permettant de gérer une bibliothèque de films et séries à l'aide d'un assistant IA.
 
-L'utilisateur peut notamment :
+L'utilisateur peut:
 
 * rechercher et découvrir des films et séries ;
 * gérer sa watchlist (`À voir`, `En cours`, `Vu`) ;
 * noter ses films et enregistrer ses dates de visionnage ;
-* demander à l'assistant IA de modifier sa bibliothèque.
+* demander à l'assistant IA de modifier sa bibliothèque
+* demander à l'assistant IA de recommander des titres
 
 ## Technologies
 
@@ -20,8 +21,8 @@ L'utilisateur peut notamment :
 
 ## Lancer le projet
 
-**Prérequis** : JDK 27 (`JAVA_HOME` doit pointer dessus). Maven est fourni par le wrapper (`mvnw`) et Node.js est téléchargé par Maven dans `backend/target/` : pas besoin de les installer.
-
+**Prérequis** : JDK 27 
+Rqe: Maven est fourni par le wrapper (`mvnw`) et Node.js est téléchargé par Maven dans `backend/target/` 
 ### Application complète (backend + frontend buildé)
 
 Depuis le dossier `backend/` :

@@ -5,6 +5,7 @@ import fr.uge.cinelog.assistant.AssistantDto.AssistantRequest;
 import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
+import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
 import fr.uge.cinelog.assistant.models.Help;
@@ -100,6 +101,14 @@ public class AssistantService {
         Objects.requireNonNull(request);
         long conversationId = chatService.open(userId);
         var result = actionService.choosePerson(request.personId());
+        return answer(conversationId, List.of(result));
+    }
+
+    // Bouton "Ignorer" d'un choix RECOMMEND (passe l'etape) : recommandations a partir de tous les films aimes.
+    public AssistantResponse recommendAny(long userId, RecommendAnyRequest request) {
+        Objects.requireNonNull(request);
+        long conversationId = chatService.open(userId);
+        var result = actionService.recommendAny(userId, request.filter());
         return answer(conversationId, List.of(result));
     }
 

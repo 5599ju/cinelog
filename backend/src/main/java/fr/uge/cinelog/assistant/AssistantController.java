@@ -4,6 +4,7 @@ import fr.uge.cinelog.assistant.AssistantDto.AssistantRequest;
 import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
+import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Objects;
@@ -38,5 +39,13 @@ public class AssistantController {
     @PostMapping("/person-choice")
     public AssistantResponse choosePerson(@PathVariable long userId, @RequestBody PersonChoiceRequest request) {
         return assistantService.choosePerson(userId, request);
+    }
+
+    // POST /api/users/{userId}/assistant/recommend-any
+    // corps : {"filter":{"titleType":null,"genre":"Romance","country":null,"fromYear":null,"toYear":null}}
+    // Bouton "Ignorer" d'un choix RECOMMEND (passe l'etape) : recommande a partir de tous les films aimes.
+    @PostMapping("/recommend-any")
+    public AssistantResponse recommendAny(@PathVariable long userId, @RequestBody RecommendAnyRequest request) {
+        return assistantService.recommendAny(userId, request);
     }
 }

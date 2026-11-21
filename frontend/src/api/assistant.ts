@@ -67,6 +67,11 @@ interface PersonChoiceRequest {
   personId: number
 }
 
+/** Miroir du record Java AssistantDto.RecommendAnyRequest : le filtre de l'action RECOMMEND, renvoye tel quel */
+interface RecommendAnyRequest {
+  filter: unknown
+}
+
 /** Miroir du record Java ChatDto.MessageDto */
 export interface MessageDto {
   id: number
@@ -91,6 +96,11 @@ export function choose(userId: number, action: AssistantAction, titleId: number)
 /** L'utilisateur a choisi une personne parmi personChoices : l'assistant affiche ses titres */
 export function choosePerson(userId: number, personId: number): Promise<AssistantResponse> {
   return postJson<PersonChoiceRequest, AssistantResponse>(`/api/users/${userId}/assistant/person-choice`, { personId })
+}
+
+/** Bouton "Ignorer" d'un choix RECOMMEND (passe l'etape) : recommandations a partir de tous les films aimes */
+export function recommendAny(userId: number, filter: unknown): Promise<AssistantResponse> {
+  return postJson<RecommendAnyRequest, AssistantResponse>(`/api/users/${userId}/assistant/recommend-any`, { filter })
 }
 
 /** 50 derniers messages, ou les 50 avant le message before (du plus ancien au plus recent) */

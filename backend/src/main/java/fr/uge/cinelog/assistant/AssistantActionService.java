@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,20 +41,19 @@ import java.util.function.Supplier;
 
 @Service
 public class AssistantActionService {
-    // Nombre de titres renvoyes par une recherche par description (SEARCH) pour embedding.
-    private static final int SEARCH_RESULTS = 5;
+    // Nombre max de résultats renvoyés (SEARCH, SIMILAR, RECOMMEND, titres d'une personne) et choix (doublons, films aimes, homonymes)
+    // montre 5 par 5 ("Autres propositions")
+    private static final int MAX_RESULTS = 25;
     // Date de visionnage dans les messages : 19/11/2026
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    // Titres proches demandes a l'embedding (deja filtres), parmi lesquels on garde les 5 mieux classes.
+    // Titres proches demandes a l'embedding (deja filtres), parmi lesquels on garde les MAX_RESULTS mieux classes.
     private static final int SEARCH_POOL = 100;
     // Poids du bonus de popularite : rank = ressemblance + POPULARITY_WEIGHT * log10(votes).
     private static final double POPULARITY_WEIGHT = 0.02;
-    // Nombre de titres proposes quand le nom donne ne suffit pas a trouver un seul titre.
-    private static final int MAX_CHOICES = 5;
-    // RECOMMEND 
-    private static final int RECOMMENDATIONS = 5;
+    // RECOMMEND prend en compte les titres notés >= 4 par l'utilisateur
     private static final int MIN_LIKED_RATING = 4;
-    private static final int BEST_SIMILAR = 20;
+    // "Ignorer" se base sur MAX_SEEDS titres aimés qui sont utilisés comme point de depart
+    private static final int MAX_SEEDS = 10;
 
     private final WatchlistService watchlistService;
     private final TitleService titleService;
@@ -85,7 +85,7 @@ public class AssistantActionService {
             case Recommend r -> recommend(userId, r);
             case PersonSearch p -> person(p);
             case Unknown _ ->
-                    ActionResult.text("Je ne peux t'aider que sur les films, les series et ta watchlist.");
+                    ActionResult.text("Je ne peux t'aider que sur les films, les séries et ta watchlist.");
         });
     }
 
@@ -103,17 +103,17 @@ public class AssistantActionService {
     // - 1 seul titre exact (et le plus connu)       -> execute l'action (onResolvedTitle)
     // - plusieurs titres (exacts ou approchants)    -> renvoie un Choice : rien n'est execute
     private ActionResult onTitle(long userId, AssistantAction action, String name) {
-        var candidates = titleService.candidates(name, MAX_CHOICES);
+        var candidates = titleService.candidates(name, MAX_RESULTS);
         var titles = candidates.titles();
         if (titles.isEmpty()) {
-            return ActionResult.text("Je n'ai pas trouve le titre : " + name);
+            return ActionResult.text("Je n'ai pas trouvé le titre : " + name);
         }
         if (candidates.exact() && titles.size() == 1) {
             return onResolvedTitle(userId, action, titles.getFirst());
         }
         var question = candidates.exact()
-                ? "Plusieurs titres correspondent a \"" + name + "\", lequel veux-tu ?"
-                : "Je n'ai pas trouve \"" + name + "\" exactement, tu parles peut-etre de :";
+                ? "Plusieurs titres correspondent à \"" + name + "\", lequel veux-tu ?"
+                : "Je n'ai pas trouvé \"" + name + "\" exactement, tu parles peut-être de :";
         return ActionResult.choice(question, new Choice(action, titles));
     }
 
@@ -146,7 +146,7 @@ public class AssistantActionService {
     // ADD : ajoute le titre a la watchlist avec le statut demande (TO_WATCH par defaut, voir Add).
     private ActionResult add(long userId, TitleSummaryDto title, WatchlistStatus status, LocalDate watchedAt) {
         watchlistService.add(userId, title.id(), status);
-        return ActionResult.text(title.title() + " ajoute a ta watchlist" + watchedOn(userId, title, watchedAt) + ".");
+        return ActionResult.text(title.title() + " ajouté a ta watchlist" + watchedOn(userId, title, watchedAt) + ".");
     }
 
     // Date de visionnage donnee par l'utilisateur : remplace celle du jour mise par le statut WATCHED.
@@ -161,7 +161,7 @@ public class AssistantActionService {
     // REMOVE : retire le titre de la watchlist (404 si absent, transforme en message par safely).
     private ActionResult remove(long userId, TitleSummaryDto title) {
         watchlistService.remove(userId, title.id());
-        return ActionResult.text(title.title() + " retire de ta watchlist.");
+        return ActionResult.text(title.title() + " retiré de ta watchlist.");
     }
 
     // CHANGE_STATUS : passe le titre en TO_WATCH, WATCHING ou WATCHED.
@@ -188,9 +188,9 @@ public class AssistantActionService {
         var matches = embeddingService.search(action.description(), SEARCH_POOL, allowed(action.filter()));
         var titles = bestTitles(matches);
         if (titles.isEmpty()) {
-            return ActionResult.text("Aucun titre ne correspond a cette description.");
+            return ActionResult.text("Aucun titre ne correspond à cette description.");
         }
-        return ActionResult.withTitles("Voici les titres qui correspondent le mieux a ta description :", titles);
+        return ActionResult.withTitles("Voici les titres qui correspondent le mieux à ta description :", titles);
     }
 
     
@@ -198,15 +198,15 @@ public class AssistantActionService {
     private ActionResult similar(TitleSummaryDto title, TitleFilter filter) {
         var titles = bestTitles(embeddingService.similar(title.id(), SEARCH_POOL, allowed(filter)));
         if (titles.isEmpty()) {
-            return ActionResult.text("Je n'ai pas trouve de titres similaires a " + title.title() + ".");
+            return ActionResult.text("Je n'ai pas trouvé de titres similaires à " + title.title() + ".");
         }
-        return ActionResult.withTitles("Titres similaires a " + title.title() + " :", titles);
+        return ActionResult.withTitles("Titres similaires à " + title.title() + " :", titles);
     }
 
     private List<TitleDto> bestTitles(List<SemanticMatch> matches) {
         return matches.stream()
                 .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
-                .limit(SEARCH_RESULTS)
+                .limit(MAX_RESULTS)
                 .map(match -> titleService.findById(match.title().id()))
                 .flatMap(Optional::stream)
                 .toList();
@@ -232,55 +232,107 @@ public class AssistantActionService {
 }
 
     
+    // RECOMMEND : propose de choisir un film aime (vu avec une note >= 4) qui correspond au filtre
+    // Ex. "une romance" : on ne propose que les romances aimees, pas tous les films aimes.
+    // Le type (film / serie) n'est pas pris en compte ici : une romance aimee, film ou serie, est un bon depart.
+    // - aucun film aime du tout         -> message
+    // - aucun film aime dans le filtre  -> recommande directement a partir de tous les films aimes
+    // - un seul                         -> recommande directement a partir de lui (pas de question inutile)
+    // - plusieurs                       -> Choice ("Ignorer" dans le front passe l'etape, voir recommendAny)
     private ActionResult recommend(long userId, Recommend action) {
-        var liked = watchlistService.list(userId).stream()
-                .filter(entry -> entry.status() == WatchlistStatus.WATCHED)
-                .filter(entry -> entry.rating() != null && entry.rating() >= MIN_LIKED_RATING)
-                .collect(Collectors.toCollection(ArrayList::new));
+        var liked = likedTitleIds(userId);
         if (liked.isEmpty()) {
             return ActionResult.text("Note des titres que tu as vus (4 ou 5 etoiles) pour que je puisse te recommander.");
         }
-        Collections.shuffle(liked, ThreadLocalRandom.current());   // melange, puis on garde les 5 premiers
-        var proposed = liked.stream()
-                .limit(RECOMMENDATIONS)
-                .map(entry -> titleService.findSummaryById(entry.titleId()))
+        var keep = allowed(action.filter().withoutType());
+        var likedInFilter = liked.stream().filter(keep).collect(Collectors.toCollection(ArrayList::new));
+        if (likedInFilter.isEmpty()) {
+            return recommendAny(userId, action.filter());
+        }
+        Collections.shuffle(likedInFilter, ThreadLocalRandom.current());   // ordre different a chaque demande
+        var proposed = likedInFilter.stream()
+                .limit(MAX_RESULTS)
+                .map(titleService::findSummaryById)
                 .flatMap(Optional::stream)
                 .toList();
-        return ActionResult.choice("A partir de quel titre que tu as aime veux-tu des recommandations ?",
+        if (proposed.size() == 1) {
+            return recommendFrom(userId, proposed.getFirst(), action.filter());
+        }
+        return ActionResult.choice("A partir de quel titre que tu as aimé veux-tu des recommandations ?",
                 new Choice(action, proposed));
     }
 
-   private ActionResult recommendFrom(long userId, TitleSummaryDto title, TitleFilter filter) {
+    // Ids des titres vus et notés >= 4 par l'utilisateur
+    private List<Long> likedTitleIds(long userId) {
+        return watchlistService.list(userId).stream()
+                .filter(entry -> entry.status() == WatchlistStatus.WATCHED)
+                .filter(entry -> entry.rating() != null && entry.rating() >= MIN_LIKED_RATING)
+                .map(WatchlistDto::titleId)
+                .toList();
+    }
+
+    // L'utilisateur a cliqué sur un de ses films aimés -> recommandations à partir de ce seul film
+    private ActionResult recommendFrom(long userId, TitleSummaryDto title, TitleFilter filter) {
+        var titles = recommendations(userId, List.of(title.id()), filter);
+        if (titles.isEmpty()) {
+            return ActionResult.text("Je n'ai trouvé aucun titre à te recommander à partir de " + title.title() + ".");
+        }
+        return ActionResult.withTitles("Parce que tu as aimé " + title.title() + ", je te recommande :", titles);
+    }
+
+    // "Ignorer" sur le choix (ou aucun film aime dans le filtre) : recommandations a partir de tous les films aimés
+    // public car appelé aussi par le bouton du front (POST /assistant/recommend-any)
+    public ActionResult recommendAny(long userId, TitleFilter filter) {
+        Objects.requireNonNull(filter);
+        return safely(() -> {
+            var liked = new ArrayList<>(likedTitleIds(userId));
+            if (liked.isEmpty()) {
+                return ActionResult.text("Note des titres que tu as vus (4 ou 5 étoiles) pour que je puisse te recommander.");
+            }
+            Collections.shuffle(liked, ThreadLocalRandom.current());
+            var titles = recommendations(userId, liked.subList(0, Math.min(MAX_SEEDS, liked.size())), filter);
+            if (titles.isEmpty()) {
+                return ActionResult.text("Je n'ai trouvé aucun titre à te recommander.");
+            }
+            return ActionResult.withTitles("D'après les titres que tu as aimés, je te recommande :", titles);
+        });
+    }
+
+    // Pour chaque film de depart, les titres proches (embeddings) qui respectent
+    // le filtre et qui ne sont pas deja dans la watchlist. Un titre proche de plusieurs films de depart
+    // garde son meilleur classement (merge). On garde les 20 mieux classes, melanges : le front en montre
+    // 5 par 5, et deux demandes de suite ne donnent pas la meme premiere page.
+    private List<TitleDto> recommendations(long userId, List<Long> seedIds, TitleFilter filter) {
         var excluded = watchlistService.list(userId).stream().map(WatchlistDto::titleId).collect(Collectors.toSet());
         var keep = allowed(filter);
-        var matches = embeddingService.similar(title.id(), SEARCH_POOL, id -> !excluded.contains(id) && keep.test(id));
-        var best = new ArrayList<>(matches.stream()
+        var best = new HashMap<Long, SemanticMatch>();
+        for (var seedId : seedIds) {
+            for (var match : embeddingService.similar(seedId, SEARCH_POOL, id -> !excluded.contains(id) && keep.test(id))) {
+                best.merge(match.title().id(), match, (a, b) -> rank(a) >= rank(b) ? a : b);
+            }
+        }
+        var top = new ArrayList<>(best.values().stream()
                 .sorted(Comparator.comparingDouble(AssistantActionService::rank).reversed())
-                .limit(BEST_SIMILAR)
+                .limit(MAX_RESULTS)
                 .toList());
-        Collections.shuffle(best, ThreadLocalRandom.current());
-        var titles = best.stream()
-                .limit(RECOMMENDATIONS)
+        Collections.shuffle(top, ThreadLocalRandom.current());
+        return top.stream()
                 .map(match -> titleService.findById(match.title().id()))
                 .flatMap(Optional::stream)
                 .toList();
-        if (titles.isEmpty()) {
-            return ActionResult.text("Je n'ai trouve aucun titre a te recommander a partir de " + title.title() + ".");
-        }
-        return ActionResult.withTitles("Parce que tu as aime " + title.title() + ", je te recommande :", titles);
     }
 
-    // PERSON : les personnes dont le nom contient celui donne, la plus connue d'abord (5 au plus).
-    // 1 personne -> ses 5 titres les plus connus ; plusieurs -> choix ; aucune -> message.
+    // PERSON : les personnes dont le nom contient celui donne, la plus connue d'abord (MAX_RESULTS au plus).
+    // 1 personne -> ses MAX_RESULTS titres les plus connus ; plusieurs -> choix ; aucune -> message.
     private ActionResult person(PersonSearch action) {
-        var persons = known(personService.mostKnownByNameContaining(action.name(), MAX_CHOICES));
+        var persons = known(personService.mostKnownByNameContaining(action.name(), MAX_RESULTS));
         if (persons.isEmpty()) {
-            return ActionResult.text("Je n'ai trouve personne qui s'appelle " + action.name() + ".");
+            return ActionResult.text("Je n'ai trouvé personne qui s'appelle " + action.name() + ".");
         }
         if (persons.size() == 1) {
             return personTitles(persons.getFirst().id(), persons.getFirst().name());
         }
-        return ActionResult.personChoice("Plusieurs personnes correspondent a \"" + action.name()
+        return ActionResult.personChoice("Plusieurs personnes correspondent à \"" + action.name()
                 + "\", laquelle ?", new PersonChoice(persons));
     }
 
@@ -302,14 +354,14 @@ public class AssistantActionService {
                 .toList();
     }
 
-    // Les 5 titres les plus connus de la personne (acteur ou realisateur).
+    // Les MAX_RESULTS titres les plus connus de la personne (acteur ou realisateur).
     private ActionResult personTitles(long personId, String name) {
-        var titles = titleService.mostKnownTitles(personId, SEARCH_RESULTS).stream()
+        var titles = titleService.mostKnownTitles(personId, MAX_RESULTS).stream()
                 .map(title -> titleService.findById(title.id()))
                 .flatMap(Optional::stream)
                 .toList();
         if (titles.isEmpty()) {
-            return ActionResult.text("Je n'ai trouve aucun titre pour " + name + ".");
+            return ActionResult.text("Je n'ai trouvé aucun titre pour " + name + ".");
         }
         return ActionResult.withTitles("Titres de " + name + " :", titles);
     }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPseudo, getUserId } from '../composables/session'
 import TitlePoster from '../components/TitlePoster.vue'
@@ -8,13 +8,13 @@ import TitleDetailsActor from '../components/TitleDetailsActor.vue'
 import { getTitle } from '../api/watchlist'
 import WatchlistPage from './WatchlistPage.vue'
 import {
-  ask, choose, choosePerson, history, HISTORY_PAGE_SIZE,
+  ask, choose, choosePerson, history, HISTORY_PAGE_SIZE, recommendAny,
   type AssistantResponse, type Choice, type MessageDto, type PersonChoice, type TitleDto
 } from '../api/assistant'
 
 type ChatItem =
   | { role: 'USER', text: string }
-  | { role: 'ASSISTANT', response: AssistantResponse }
+  | { role: 'ASSISTANT', response: AssistantResponse, page: number }   // page : page de titres affichee (5 par 5)
 
 // Un choix qui attend l'utilisateur (affiche dans le chat, apres la question) : des titres ou des personnes
 type Pending =
@@ -44,6 +44,16 @@ const showDetails = ref(false)            // panneau de droite deplie ou replie 
 const showWatchlist = ref(false)          // panneau Watchlist ouvert ou ferme
 const watchlistRefresh = ref(0)            // +1 apres chaque reponse : la page Watchlist est recreee (rechargee)
 const pending = ref<Pending[]>([])         // choix a faire, le chat montre le premier
+// Le back envoie jusqu'a 20 titres (choix ou recommandations) d'un coup ; on les montre 5 par 5
+const PER_PAGE = 5
+const pageOf = <T>(list: T[], page: number) => list.slice(page * PER_PAGE, (page + 1) * PER_PAGE)
+const pagesOf = (list: unknown[]) => Math.ceil(list.length / PER_PAGE)
+const choicePage = ref(0)                  // page affichee du choix en attente
+const pageCount = computed(() => pagesOf(pending.value[0]?.choice.candidates ?? []))
+// Le premier choix de la file change (choisi, ignore ou nouvelle reponse) : on revient a la 1re page
+watch(() => pending.value[0], () => { choicePage.value = 0 })
+// Choix RECOMMEND (films aimes) : "Ignorer" passe l'etape au lieu d'annuler, et on adapte la question
+const isRecommend = computed(() => pending.value[0]?.kind === 'TITLE' && pending.value[0].choice.action.type === 'RECOMMEND')
 const chat = ref<HTMLElement | null>(null) // zone des messages pour le bouger que lui et pas le reste de la page comme header par exemple ou zone d'ecriture
 
 // Lance un appel au back et affiche son message d'erreur s'il echoue
@@ -59,7 +69,7 @@ async function run(action: () => Promise<void>) {
 function toItem(message: MessageDto): ChatItem {
   return message.role === 'USER'
     ? { role: 'USER', text: message.content }
-    : { role: 'ASSISTANT', response: JSON.parse(message.content) }
+    : { role: 'ASSISTANT', response: JSON.parse(message.content), page: 0 }
 }
 
 // Ajoute une page d'historique AVANT les bulles deja affiche
@@ -96,7 +106,7 @@ async function answer(call: () => Promise<AssistantResponse>) {
   await scrollToBottom()
   try {
     const response = await call()
-    items.value.push({ role: 'ASSISTANT', response })
+    items.value.push({ role: 'ASSISTANT', response, page: 0 })
     pending.value = [
       ...pending.value,
       ...response.choices.map(choice => ({ kind: 'TITLE' as const, choice })),
@@ -126,6 +136,13 @@ const onChooseTitle = (choice: Choice, titleId: number) => run(async () => {
 const onChoosePerson = (personId: number) => run(async () => {
   pending.value = pending.value.slice(1)
   await answer(() => choosePerson(userId!, personId))
+})
+
+// "Ignorer" sur un choix RECOMMEND : on passe l'etape du film de depart,
+// le back recommande a partir de tous les films aimes (meme filtre)
+const onRecommendAny = (choice: Choice) => run(async () => {
+  pending.value = pending.value.slice(1)
+  await answer(() => recommendAny(userId!, choice.action.filter))
 })
 
 // Affiche une fiche a droite et replie la watchlist pour garder de la place.
@@ -172,9 +189,13 @@ function toggleDetails() {
   if (showDetails.value) showWatchlist.value = false
 }
 
-// Bouton "Ignorer" : on abandonne tous les choix en attente
+// Bouton "Ignorer" : passe l'etape du choix.
+// RECOMMEND : recommandations sans film de depart. Autres choix (ADD "Dune"...) : il n'y a rien d'autre
+// a faire sans titre, on abandonne les choix en attente.
 function onSkipChoices() {
-  pending.value = []
+  const first = pending.value[0]
+  if (isRecommend.value && first?.kind === 'TITLE') onRecommendAny(first.choice)
+  else pending.value = []
 }
 
 const card = 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] border border-[color:var(--cl-quaternary)] shadow-[4px_4px_0_var(--cl-quaternary)]'
@@ -243,28 +264,44 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
                   <p class="font-bold text-[color:var(--cl-tertiary)]">{{ item.response.titles[0]!.title }}</p>
                   <p v-if="item.response.titles[0]!.synopsis" class="text-sm">{{ item.response.titles[0]!.synopsis }}</p>
                 </div>
-                <div v-else-if="item.response.titles.length" class="mt-2 flex flex-wrap gap-2">
-                  <UCard v-for="t in item.response.titles" :key="t.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
-                         :ui="{ body: 'p-2 sm:p-2' }" @click="openMovie(t.id)">
-                    <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
-                    <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
-                    <p class="text-xs opacity-70">
-                      {{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}<template v-if="t.imdbRating"> · {{ t.imdbRating }}/10</template>
-                    </p>
-                  </UCard>
-                </div>
+                <!-- plusieurs titres : 5 par 5, la page est gardee dans la bulle (item.page) -->
+                <template v-else-if="item.response.titles.length">
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <UCard v-for="t in pageOf(item.response.titles, item.page)" :key="t.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
+                           :ui="{ body: 'p-2 sm:p-2' }" @click="openMovie(t.id)">
+                      <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
+                      <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
+                      <p class="text-xs opacity-70">
+                        {{ t.releaseYear ?? '?' }} · {{ t.type === 'MOVIE' ? 'Film' : 'Série' }}<template v-if="t.imdbRating"> · {{ t.imdbRating }}/10</template>
+                      </p>
+                    </UCard>
+                  </div>
+                  <div v-if="pagesOf(item.response.titles) > 1" class="mt-2 flex flex-wrap items-center gap-2">
+                    <UButton v-if="item.page > 0" size="sm" :class="button" icon="i-lucide-chevron-left" @click="item.page--">
+                      Précédentes
+                    </UButton>
+                    <UButton v-if="item.page < pagesOf(item.response.titles) - 1" size="sm" :class="button"
+                             trailing-icon="i-lucide-chevron-right" @click="item.page++">
+                      Autres propositions
+                    </UButton>
+                    <span class="text-xs opacity-70">{{ item.page + 1 }} / {{ pagesOf(item.response.titles) }}</span>
+                  </div>
+                </template>
               </div>
             </template>
 
             <!-- Choix en attente : affiche dans le chat, juste apres la question de l'assistant (le premier de la file) -->
             <div v-if="pending.length && !sending" class="self-start max-w-full rounded-lg px-4 py-2 flex flex-col gap-2" :class="card">
               <p class="font-bold text-[color:var(--cl-tertiary)]">
-                {{ pending[0]?.kind === 'PERSON' ? 'Plusieurs personnes portent ce nom' : 'Plusieurs titres correspondent' }} : clique sur celui que tu veux.
+                <template v-if="isRecommend">Choisis un titre que tu as aimé (ou Ignorer pour partir de tous) :</template>
+                <template v-else>
+                  {{ pending[0]?.kind === 'PERSON' ? 'Plusieurs personnes portent ce nom' : 'Plusieurs titres correspondent' }} : clique sur celui que tu veux.
+                </template>
               </p>
 
-              <!-- Choix d'un titre -->
+              <!-- Choix d'un titre (seulement la page affichee : slice) -->
               <div v-if="pending[0]?.kind === 'TITLE'" class="flex flex-wrap gap-2">
-                <UCard v-for="t in pending[0].choice.candidates" :key="t.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
+                <UCard v-for="t in pageOf(pending[0].choice.candidates, choicePage)" :key="t.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
                        :ui="{ body: 'p-2 sm:p-2' }" @click="onChooseTitle(pending[0].choice, t.id)">
                   <TitlePoster :url="t.posterUrl" :title="t.title" class="w-full aspect-[2/3]" />
                   <p class="mt-2 text-sm font-bold truncate" :title="t.title">{{ t.title }}</p>
@@ -274,7 +311,7 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
 
               <!-- Choix d'une personne -->
               <div v-else-if="pending[0]?.kind === 'PERSON'" class="flex flex-wrap gap-2">
-                <UCard v-for="p in pending[0].choice.candidates" :key="p.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
+                <UCard v-for="p in pageOf(pending[0].choice.candidates, choicePage)" :key="p.id" class="w-36 cursor-pointer hover:opacity-80" :class="titleCard"
                        :ui="{ body: 'p-2 sm:p-2' }" @click="onChoosePerson(p.id)">
                   <TitlePoster :url="p.knownFor.posterUrl" :title="p.knownFor.title" class="w-full aspect-[2/3]" />
                   <p class="mt-2 text-sm font-bold truncate" :title="p.name">{{ p.name }}</p>
@@ -282,9 +319,20 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
                 </UCard>
               </div>
 
-              <UButton size="sm" variant="ghost" class="self-start underline text-[color:var(--cl-quaternary)]" @click="onSkipChoices">
-                Ignorer
-              </UButton>
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- pages de 5 : precedentes / suivantes, seulement s'il y en a -->
+                <UButton v-if="choicePage > 0" size="sm" :class="button" icon="i-lucide-chevron-left" @click="choicePage--">
+                  Précédentes
+                </UButton>
+                <UButton v-if="choicePage < pageCount - 1" size="sm" :class="button" trailing-icon="i-lucide-chevron-right" @click="choicePage++">
+                  Autres propositions
+                </UButton>
+                <span v-if="pageCount > 1" class="text-xs opacity-70">{{ choicePage + 1 }} / {{ pageCount }}</span>
+                <!-- Ignorer passe l'etape : RECOMMEND -> recommande a partir de tous les films aimes, sinon abandonne -->
+                <UButton size="sm" variant="ghost" class="underline text-[color:var(--cl-quaternary)]" @click="onSkipChoices">
+                  Ignorer
+                </UButton>
+              </div>
             </div>
 
             <div v-if="sending" class="self-start rounded-lg px-4 py-2 flex items-center gap-2" :class="card">

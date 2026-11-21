@@ -3,8 +3,6 @@ package fr.uge.cinelog.title;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import fr.uge.cinelog.title.model.TitleType;
 
-import java.util.Objects;
-
 
 public record TitleFilter(TitleType titleType, String genre, String country, Integer fromYear, Integer toYear) {
     // Aucun filtre : utilise quand l'action est envoyee sans filtre (ex. depuis Swagger).
@@ -23,6 +21,11 @@ public record TitleFilter(TitleType titleType, String genre, String country, Int
     @JsonIgnore
     public boolean isEmpty() {
         return equals(NONE);
+    }
+
+    // Meme filtre sans le type (film / serie) : "une serie romantique" garde les films romantiques
+    public TitleFilter withoutType() {
+        return new TitleFilter(null, genre, country, fromYear, toYear);
     }
 
     private static String blankToNull(String text) {
