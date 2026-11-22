@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.Objects;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 public final class TestApp implements AutoCloseable {
 
@@ -30,6 +31,14 @@ public final class TestApp implements AutoCloseable {
         var port = context.getEnvironment().getProperty("local.server.port");
         return URI.create("http://localhost:" + port + path);
     }
+    //execute des requetes SQL dans la bdd de test (ex : inserer des titres, la classe Title n'a pas de setters)
+    public void sql(String... statements) {
+        var jdbc = bean(JdbcTemplate.class);
+        for (var statement : statements) {
+            jdbc.execute(statement);
+        }
+    }
+
     //arrete spring et supp la bdd
     @Override
     public void close() {
