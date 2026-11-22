@@ -5,8 +5,13 @@ import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.util.Objects;
 
 @RestController
@@ -47,5 +52,19 @@ public class AssistantController {
     @PostMapping("/recommend-any")
     public AssistantResponse recommendAny(@PathVariable long userId, @RequestBody RecommendAnyRequest request) {
         return assistantService.recommendAny(userId, request);
+    }
+
+  // POST /api/users/{userId}/assistant/import-netflix
+// corps : le fichier NetflixViewingHistory.csv envoye en multipart (= envoi d'un fichier)
+// Bouton "Importer Netflix" ajoute les titres vus a la watchlist les titres ambigus reviennent dans choices.
+    @PostMapping(path = "/import-netflix", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AssistantResponse importNetflix(@PathVariable long userId, @RequestParam("file") MultipartFile file)
+            throws IOException {
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fichier vide");
+        }
+        try (var csv = file.getInputStream()) {
+            return assistantService.importNetflix(userId, csv);
+        }
     }
 }

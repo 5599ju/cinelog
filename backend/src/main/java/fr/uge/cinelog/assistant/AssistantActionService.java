@@ -30,9 +30,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.function.Predicate;
@@ -364,6 +368,97 @@ public class AssistantActionService {
             return ActionResult.text("Je n'ai trouvé aucun titre pour " + name + ".");
         }
         return ActionResult.withTitles("Titres de " + name + " :", titles);
+    }
+
+ public ActionResult importViewings(long userId, List<NetflixCsv.Viewing> viewings) {
+        Objects.requireNonNull(viewings);
+        var adds = toAdds(viewings);
+        var watchedAt = watchedAtByTitle(userId);
+        var report = new ImportReport();
+        for (var add : adds) {
+            importOne(userId, add, watchedAt, report);
+        }
+        return report.toResult(adds.size());
+    }
+
+    private static final class ImportReport {
+        private int movies;         // films ajoutes
+        private int series;         // series ajoutees
+        private int alreadyThere;   // deja dans la watchlist
+        private int notFound;       // introuvables dans le catalogue
+        private final List<Choice> choices = new ArrayList<>();
+
+        private void added(TitleSummaryDto title) {
+            switch (title.type()) {
+                case MOVIE -> movies++;
+                case SERIE -> series++;
+                case null -> movies++;   // type inconnu (ne devrait pas arriver) : compte comme film
+            }
+        }
+
+        private ActionResult toResult(int total) {
+            var message = "Import Netflix : " + total + " titres (une série compte pour 1).\n"
+                    + (movies + series) + " ajoutés (" + movies + " films, " + series + " séries), "
+                    + choices.size() + " à choisir, " + alreadyThere + " déjà dans ta watchlist, "
+                    + notFound + " introuvables.";
+            return new ActionResult(message, List.of(), choices, List.of());
+        }
+    }
+
+    private Map<Long, LocalDate> watchedAtByTitle(long userId) {
+        var watchedAt = new HashMap<Long, LocalDate>();
+        for (var entry : watchlistService.list(userId)) {
+            watchedAt.put(entry.titleId(), entry.watchedAt() == null ? null : entry.watchedAt().toLocalDate());
+        }
+        return watchedAt;
+    }
+
+    private void importOne(long userId, Add add, Map<Long, LocalDate> watchedAt, ImportReport report) {
+        var titles = titleService.exactTitles(add.title(), MAX_RESULTS);
+        if (titles.isEmpty()) {
+            report.notFound++;
+        } else if (titles.size() > 1) {
+            chooseLater(add, titles, watchedAt, report);
+        } else if (watchedAt.containsKey(titles.getFirst().id())) {
+            report.alreadyThere++;
+        } else {
+            add(userId, titles.getFirst(), add.status(), add.watchedAt());
+            report.added(titles.getFirst());
+        }
+    }
+
+   private static void chooseLater(Add add, List<TitleSummaryDto> titles, Map<Long, LocalDate> watchedAt,
+                                    ImportReport report) {
+        var alreadySeen = titles.stream()
+                .map(title -> watchedAt.get(title.id()))
+                .anyMatch(date -> date != null && !date.isBefore(add.watchedAt()));
+        var others = titles.stream().filter(title -> !watchedAt.containsKey(title.id())).toList();
+        if (alreadySeen || others.isEmpty()) {
+            report.alreadyThere++;
+        } else {
+            report.choices.add(new Choice(add, others));
+        }
+    }
+  private List<Add> toAdds(List<NetflixCsv.Viewing> viewings) {
+        var known = new ConcurrentHashMap<String, Boolean>();   // nom -> existe dans le catalogue (deja cherche)
+        var lastSeen = viewings.parallelStream()
+                .collect(Collectors.toMap(viewing -> catalogName(viewing.title(), known), NetflixCsv.Viewing::date,
+                        (a, b) -> a.isAfter(b) ? a : b, LinkedHashMap::new));
+        return lastSeen.entrySet().stream()
+                .map(entry -> new Add(entry.getKey(), WatchlistStatus.WATCHED, entry.getValue()))
+                .toList();
+    }
+
+    private String catalogName(String netflixTitle, Map<String, Boolean> known) {
+        var name = netflixTitle.strip();
+        while (!known.computeIfAbsent(name, titleService::exists)) {
+            var colon = name.lastIndexOf(':');
+            if (colon <= 0) {
+              return name;
+            }
+            name = name.substring(0, colon).strip();
+        }
+        return name;
     }
 
     private static String read(Resource resource) {

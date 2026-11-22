@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -50,6 +51,22 @@ public class TitleService {
 	public Optional<TitleSummaryDto> findSummaryById(long id) {
 		return titleRepository.findById(id).map(TitleSummaryDto::from);
 	}
+
+	// Les titres qui ont exactement ce nom, les plus connus d'abord.
+	// Import Netflix pour savoir s'il y a 0, 1 ou plusieurs titres, et lequel ajouter.
+	// exactTitles("Dune", 25) -> [Dune 1984, Dune 2000]
+	public List<TitleSummaryDto> exactTitles(String name, int max) {
+		Objects.requireNonNull(name);
+		return summaries(nameIndex.exact(name.strip(), max));   // ids trouves en memoire, puis infos lues en base
+	}
+
+	// Ce nom existe? vrai ou faux. Import Netflix pour trouver le nom d'une serie.
+	// ex : exists("Breaking Bad") -> true ; exists("Breaking Bad: Season 1") -> false
+	@Transactional(propagation = Propagation.SUPPORTS)   // n'ouvre pas de connexion a la bd
+	public boolean exists(String name) {
+		Objects.requireNonNull(name);
+		return !nameIndex.exact(name.strip(), 1).isEmpty();   
+		}
 
 // ici on cherche les titres exact et approximatif
 	//donc si pas de titre exacte en renvoi les approx

@@ -37,3 +37,11 @@ export async function deleteJson(url: string): Promise<void> {
   const res = await fetch(url, { method: 'DELETE' })
   if (!res.ok) throw await errorFrom(res, url)                              // 204 : pas de corps à lire
 }
+
+export async function postFile<T>(url: string, file: File): Promise<T> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(url, { method: 'POST', headers: { Accept: 'application/json' }, body: form })
+  if (!res.ok) throw await errorFrom(res, url)
+  return res.json() as Promise<T>
+}

@@ -8,7 +8,7 @@ import TitleDetailsActor from '../components/TitleDetailsActor.vue'
 import { getTitle } from '../api/watchlist'
 import WatchlistPage from './WatchlistPage.vue'
 import {
-  ask, choose, choosePerson, history, HISTORY_PAGE_SIZE, recommendAny,
+  ask, choose, choosePerson, history, HISTORY_PAGE_SIZE, importNetflix, recommendAny,
   type AssistantResponse, type Choice, type MessageDto, type PersonChoice, type TitleDto
 } from '../api/assistant'
 
@@ -54,6 +54,7 @@ const pageCount = computed(() => pagesOf(pending.value[0]?.choice.candidates ?? 
 watch(() => pending.value[0], () => { choicePage.value = 0 })
 // Choix RECOMMEND (films aimes) : "Ignorer" passe l'etape au lieu d'annuler, et on adapte la question
 const isRecommend = computed(() => pending.value[0]?.kind === 'TITLE' && pending.value[0].choice.action.type === 'RECOMMEND')
+const fileInput = ref<HTMLInputElement | null>(null)  // champ fichier pour "Importer Netflix"
 const chat = ref<HTMLElement | null>(null) // zone des messages pour le bouger que lui et pas le reste de la page comme header par exemple ou zone d'ecriture
 
 // Lance un appel au back et affiche son message d'erreur s'il echoue
@@ -118,6 +119,16 @@ async function answer(call: () => Promise<AssistantResponse>) {
     await scrollToBottom()
   }
 }
+
+// Fichier Netflix choisi envoye au back, la reponse s'affiche dans le chat
+const onImport = (event: Event) => run(async () => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''                           
+  if (!file || sending.value) return
+  items.value.push({ role: 'USER', text: `Import Netflix : ${file.name}` })
+  await answer(() => importNetflix(userId!, file))
+})
 
 const onSend = () => run(async () => {
   const text = prompt.value.trim()
@@ -190,13 +201,17 @@ function toggleDetails() {
 }
 
 // Bouton "Ignorer" : passe l'etape du choix.
-// RECOMMEND : recommandations sans film de depart. Autres choix (ADD "Dune"...) : il n'y a rien d'autre
-// a faire sans titre, on abandonne les choix en attente.
+// RECOMMEND : recommandations sans film de depart. Autres choix (ADD "Dune"...) 
 function onSkipChoices() {
   const first = pending.value[0]
   if (isRecommend.value && first?.kind === 'TITLE') onRecommendAny(first.choice)
-  else pending.value = []
+  else pending.value = pending.value.slice(1)
 }
+
+const choiceTitle = computed(() => {
+  const first = pending.value[0]
+  return first?.kind === 'TITLE' && typeof first.choice.action.title === 'string' ? first.choice.action.title : ''
+})
 
 const card = 'bg-[color:var(--cl-secondary)] text-[color:var(--cl-quaternary)] border border-[color:var(--cl-quaternary)] shadow-[4px_4px_0_var(--cl-quaternary)]'
 const button = 'justify-center bg-[color:var(--cl-tertiary)] hover:bg-[color:var(--cl-tertiary-hover)] active:bg-[color:var(--cl-tertiary-active)] focus-visible:outline-[color:var(--cl-quaternary)] text-[color:var(--cl-white)] border border-[color:var(--cl-quaternary)]'
@@ -295,7 +310,9 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
               <p class="font-bold text-[color:var(--cl-tertiary)]">
                 <template v-if="isRecommend">Choisis un titre que tu as aimé (ou Ignorer pour partir de tous) :</template>
                 <template v-else>
+                  <template v-if="choiceTitle">Pour « {{ choiceTitle }} » : </template>
                   {{ pending[0]?.kind === 'PERSON' ? 'Plusieurs personnes portent ce nom' : 'Plusieurs titres correspondent' }} : clique sur celui que tu veux.
+                  <span v-if="pending.length > 1" class="font-normal text-xs opacity-70">({{ pending.length }} choix en attente)</span>
                 </template>
               </p>
 
@@ -350,6 +367,11 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
             <UInput v-model="prompt" placeholder="Ecris ta demande..." maxlength="500" class="flex-1"
                     :disabled="sending" :ui="{ base: input }" />
             <UButton type="submit" :class="button" :disabled="sending || !prompt.trim()">Envoyer</UButton>
+
+            <input ref="fileInput" type="file" accept=".csv,text/csv" class="hidden" @change="onImport" />
+            <UButton type="button" :class="button" :disabled="sending" icon="i-lucide-upload" @click="fileInput?.click()">
+              Importer Netflix
+            </UButton>
           </form>
         </footer>
       </div>

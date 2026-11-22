@@ -19,11 +19,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -110,6 +115,27 @@ public class AssistantService {
         long conversationId = chatService.open(userId);
         var result = actionService.recommendAny(userId, request.filter());
         return answer(conversationId, List.of(result));
+    }
+
+    // Import de l'historique Netflix (fichier CSV) 
+    public AssistantResponse importNetflix(long userId, InputStream csv) {
+        Objects.requireNonNull(csv);
+        var conversationId = chatService.open(userId); 
+        var viewings = readNetflix(csv);
+        chatService.save(conversationId, ChatRole.USER, "Import de l'historique Netflix (" + viewings.size() + " visionnages)");
+        return answer(conversationId, List.of(actionService.importViewings(userId, viewings)));
+    }
+
+    // Fichier trop long -> 400 
+    //  erreur de lecture -> UncheckedIOException (500)
+    private static List<NetflixCsv.Viewing> readNetflix(InputStream csv) {
+        try (var reader = new BufferedReader(new InputStreamReader(csv, StandardCharsets.UTF_8))) {
+            return NetflixCsv.read(reader);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Lecture du fichier Netflix impossible", e);
+        }
     }
 
     // Construit la reponse et l'enregistre en JSON dans la conversation (message ASSISTANT).

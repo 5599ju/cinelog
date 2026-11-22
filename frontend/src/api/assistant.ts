@@ -1,4 +1,4 @@
-import { getJson, postJson } from './http'
+import { getJson, postFile, postJson } from './http'
 import type { TitleResult, TitleType } from './watchlist'
 
 /** Miroir du record Java AssistantDto.AssistantRequest */
@@ -107,4 +107,9 @@ export function recommendAny(userId: number, filter: unknown): Promise<Assistant
 export function history(userId: number, before?: number): Promise<MessageDto[]> {
   const query = before === undefined ? '' : `?before=${before}`
   return getJson<MessageDto[]>(`/api/users/${userId}/history${query}`)
+}
+
+/** Importe l'historique Netflix (NetflixViewingHistory.csv)*/
+export function importNetflix(userId: number, file: File): Promise<AssistantResponse> {
+  return postFile<AssistantResponse>(`/api/users/${userId}/assistant/import-netflix`, file)
 }
