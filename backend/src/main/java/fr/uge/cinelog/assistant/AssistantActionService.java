@@ -4,6 +4,7 @@ import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.AssistantDto.Choice;
 import fr.uge.cinelog.assistant.AssistantDto.PersonCandidate;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoice;
+import fr.uge.cinelog.assistant.AssistantDto.Undo;
 import fr.uge.cinelog.assistant.models.*;
 import fr.uge.cinelog.embedding.EmbeddingService;
 import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
@@ -15,6 +16,7 @@ import fr.uge.cinelog.title.TitleService;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.watchlist.WatchlistDto;
 import fr.uge.cinelog.watchlist.WatchlistService;
+import fr.uge.cinelog.watchlist.WatchlistSnapshot;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -124,16 +126,34 @@ public class AssistantActionService {
  //quand le titre est exact on execute l'action directment
     private ActionResult onResolvedTitle(long userId, AssistantAction action, TitleSummaryDto title) {
         return switch (action) {
-            case Add a -> add(userId, title, a.status(), a.watchedAt());
-            case Remove _ -> remove(userId, title);
-            case ChangeStatus c -> changeStatus(userId, title, c.status(), c.watchedAt());
-            case Rate r -> rate(userId, title, r.rating());
+            case Add a -> undoable(userId, title, "l'ajout de ", () -> add(userId, title, a.status(), a.watchedAt()));
+            case Remove _ -> undoable(userId, title, "le retrait de ", () -> remove(userId, title));
+            case ChangeStatus c -> undoable(userId, title, "le changement de statut de ",
+                    () -> changeStatus(userId, title, c.status(), c.watchedAt()));
+            case Rate r -> undoable(userId, title, "la note de ", () -> rate(userId, title, r.rating()));
             case Info _ -> info(title);
             case Similar s -> similar(title, s.filter());
             case Recommend r -> recommendFrom(userId, title, r.filter());
             case Help _, Search _, PersonSearch _, Unknown _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
+    }
+    
+    // Si l'action echoue (exception), il n'y a rien a annuler : safely la transforme en message.
+    private ActionResult undoable(long userId, TitleSummaryDto title, String what, Supplier<ActionResult> action) {
+        var before = watchlistService.snapshot(userId, title.id());
+        return action.get().withUndo(new Undo(what + title.title(), List.of(before)));
+    }
+
+    // Lien "Annuler" sous un message : remet chaque titre dans son etat d'avant l'action.
+    public ActionResult undo(long userId, Undo undo) {
+        Objects.requireNonNull(undo);
+        return safely(() -> {
+            for (var snapshot : undo.before()) {
+                watchlistService.restore(userId, snapshot);
+            }
+            return ActionResult.text("J'ai annulé " + undo.label() + ".");
+        });
     }
 
     //transforme exception en actionResult pour eviter d'avoir une erreur quand l'exception remonte (500 404 .. )
@@ -387,8 +407,10 @@ public class AssistantActionService {
         private int alreadyThere;   // deja dans la watchlist
         private int notFound;       // introuvables dans le catalogue
         private final List<Choice> choices = new ArrayList<>();
+        private final List<WatchlistSnapshot> addedIds = new ArrayList<>();   // pour "Annuler l'import"
 
         private void added(TitleSummaryDto title) {
+            addedIds.add(WatchlistSnapshot.absent(title.id()));   // avant l'import le titre n'y etait pas
             switch (title.type()) {
                 case MOVIE -> movies++;
                 case SERIE -> series++;
@@ -401,7 +423,11 @@ public class AssistantActionService {
                     + (movies + series) + " ajoutés (" + movies + " films, " + series + " séries), "
                     + choices.size() + " à choisir, " + alreadyThere + " déjà dans ta watchlist, "
                     + notFound + " introuvables.";
-            return new ActionResult(message, List.of(), choices, List.of());
+            // Annuler l'import retire les titres ajoutes (pas ceux choisis ensuite : ils ont chacun leur lien)
+            var undos = addedIds.isEmpty()
+                    ? List.<Undo>of()
+                    : List.of(new Undo("l'import Netflix (" + addedIds.size() + " titres ajoutés)", addedIds));
+            return new ActionResult(message, List.of(), choices, List.of(), undos);
         }
     }
 

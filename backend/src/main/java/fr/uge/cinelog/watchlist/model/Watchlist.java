@@ -100,6 +100,15 @@ public class Watchlist {
         rating = stars;
         ratedAt = LocalDateTime.now();
     }
+    
+    public void restore(WatchlistStatus status, Integer rating, LocalDateTime addedAt,
+                        LocalDateTime watchedAt, LocalDateTime ratedAt) {
+        this.status = Objects.requireNonNull(status);
+        this.rating = rating;
+        this.addedAt = Objects.requireNonNull(addedAt);
+        this.watchedAt = watchedAt;
+        this.ratedAt = ratedAt;
+    }
 
     public Title getTitle() {
         return title;

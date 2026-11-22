@@ -140,4 +140,48 @@ class WatchlistServiceTest {
     void removeAbsentTitleThrows404() {
         assertStatus(HttpStatus.NOT_FOUND, () -> service.remove(userId, INCEPTION));
     }
+
+    @Test
+    void restoreAbsentSnapshotUndoesAnAdd() {
+        var before = service.snapshot(userId, INCEPTION);
+        service.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+
+        service.restore(userId, before);
+
+        assertAll(
+                () -> assertTrue(before.isAbsent()),
+                () -> assertTrue(service.list(userId).isEmpty()));
+    }
+
+    @Test
+    void restoreUndoesAStatusChangeAndKeepsTheRating() {
+        service.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+        service.rate(userId, INCEPTION, 5);
+        var before = service.snapshot(userId, INCEPTION);
+        service.changeStatus(userId, INCEPTION, WatchlistStatus.TO_WATCH);
+
+        service.restore(userId, before);
+
+        var entry = service.list(userId).getFirst();
+        assertAll(
+                () -> assertEquals(WatchlistStatus.WATCHED, entry.status()),
+                () -> assertEquals(5, entry.rating()),
+                () -> assertEquals(before.watchedAt(), entry.watchedAt()));
+    }
+
+    @Test
+    void restoreUndoesARemove() {
+        service.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+        service.rate(userId, INCEPTION, 4);
+        var before = service.snapshot(userId, INCEPTION);
+        service.remove(userId, INCEPTION);
+
+        service.restore(userId, before);
+
+        var entry = service.list(userId).getFirst();
+        assertAll(
+                () -> assertEquals(WatchlistStatus.WATCHED, entry.status()),
+                () -> assertEquals(4, entry.rating()),
+                () -> assertEquals(before.addedAt(), entry.addedAt()));
+    }
 }

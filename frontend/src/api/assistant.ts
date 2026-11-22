@@ -48,12 +48,19 @@ export interface PersonChoice {
   candidates: PersonCandidate[]
 }
 
+/** Miroir du record Java AssistantDto.Undo : une action a annuler, le front la renvoie telle quelle */
+export interface Undo {
+  label: string            // "l'ajout de Dune"
+  before: unknown[]        // etat des titres avant l'action (le front ne le lit pas)
+}
+
 /** Miroir du record Java AssistantDto.AssistantResponse */
 export interface AssistantResponse {
   messages: string[]
   titles: TitleDto[]
   choices: Choice[]
   personChoices: PersonChoice[]
+  undos: Undo[]
 }
 
 /** Miroir du record Java AssistantDto.ChoiceRequest */
@@ -101,6 +108,11 @@ export function choosePerson(userId: number, personId: number): Promise<Assistan
 /** Bouton "Ignorer" d'un choix RECOMMEND (passe l'etape) : recommandations a partir de tous les films aimes */
 export function recommendAny(userId: number, filter: unknown): Promise<AssistantResponse> {
   return postJson<RecommendAnyRequest, AssistantResponse>(`/api/users/${userId}/assistant/recommend-any`, { filter })
+}
+
+/** Lien "Annuler" sous un message : remet la watchlist comme avant cette action */
+export function undo(userId: number, action: Undo): Promise<AssistantResponse> {
+  return postJson<Undo, AssistantResponse>(`/api/users/${userId}/assistant/undo`, action)
 }
 
 /** 50 derniers messages, ou les 50 avant le message before (du plus ancien au plus recent) */

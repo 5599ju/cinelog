@@ -5,6 +5,7 @@ import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
+import fr.uge.cinelog.assistant.AssistantDto.Undo;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -52,6 +53,14 @@ public class AssistantController {
     @PostMapping("/recommend-any")
     public AssistantResponse recommendAny(@PathVariable long userId, @RequestBody RecommendAnyRequest request) {
         return assistantService.recommendAny(userId, request);
+    }
+
+    // POST /api/users/{userId}/assistant/undo
+    // corps : {"label":"l'ajout de Dune","before":[{"titleId":1160419,"status":null,"rating":null,...}]}
+    // Lien "Annuler" sous un message de l'assistant.
+    @PostMapping("/undo")
+    public AssistantResponse undo(@PathVariable long userId, @RequestBody Undo undo) {
+        return assistantService.undo(userId, undo);
     }
 
   // POST /api/users/{userId}/assistant/import-netflix

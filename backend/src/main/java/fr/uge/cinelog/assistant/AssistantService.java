@@ -6,9 +6,9 @@ import fr.uge.cinelog.assistant.AssistantDto.AssistantResponse;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
+import fr.uge.cinelog.assistant.AssistantDto.Undo;
 import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
-import fr.uge.cinelog.assistant.models.Help;
 import fr.uge.cinelog.assistant.models.Unknown;
 import fr.uge.cinelog.chat.ChatDto.MessageDto;
 import fr.uge.cinelog.chat.ChatService;
@@ -117,7 +117,14 @@ public class AssistantService {
         return answer(conversationId, List.of(result));
     }
 
-    // Import de l'historique Netflix (fichier CSV) 
+    // Lien "Annuler" sous un message de l'assistant : remet la watchlist comme avant cette action
+    public AssistantResponse undo(long userId, Undo undo) {
+        Objects.requireNonNull(undo);
+        long conversationId = chatService.open(userId);
+        return answer(conversationId, List.of(actionService.undo(userId, undo)));
+    }
+
+    // Import de l'historique Netflix (fichier CSV)
     public AssistantResponse importNetflix(long userId, InputStream csv) {
         Objects.requireNonNull(csv);
         var conversationId = chatService.open(userId); 
@@ -151,7 +158,8 @@ public class AssistantService {
                 results.stream().map(ActionResult::message).toList(),
                 results.stream().flatMap(result -> result.titles().stream()).toList(),
                 results.stream().flatMap(result -> result.choices().stream()).toList(),
-                results.stream().flatMap(result -> result.personChoices().stream()).toList());
+                results.stream().flatMap(result -> result.personChoices().stream()).toList(),
+                results.stream().flatMap(result -> result.undos().stream()).toList());
     }
         
 

@@ -11,11 +11,13 @@ import fr.uge.cinelog.assistant.AssistantDto.PersonCandidate;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoice;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
+import fr.uge.cinelog.assistant.AssistantDto.Undo;
 import fr.uge.cinelog.assistant.models.Help;
 import fr.uge.cinelog.assistant.models.Info;
 import fr.uge.cinelog.title.TitleFilter;
 import fr.uge.cinelog.title.TitleSummaryDto;
 import fr.uge.cinelog.title.model.TitleType;
+import fr.uge.cinelog.watchlist.WatchlistSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -119,12 +121,12 @@ class AssistantDtoTest {
     //AssistantResponse
     @Test
     void responseNullListThrows() {
-        assertThrows(NullPointerException.class, () -> new AssistantResponse(null, List.of(), List.of(), List.of()));
+        assertThrows(NullPointerException.class, () -> new AssistantResponse(null, List.of(), List.of(), List.of(), List.of()));
     }
 
     @Test
     void responseMessagesAreUnmodifiable() {
-        var response = new AssistantResponse(List.of("ok"), List.of(), List.of(), List.of());
+        var response = new AssistantResponse(List.of("ok"), List.of(), List.of(), List.of(), List.of());
 
         assertThrows(UnsupportedOperationException.class, () -> response.messages().add("ko"));
     }
@@ -156,6 +158,21 @@ class AssistantDtoTest {
         var result = ActionResult.personChoice("laquelle ?", choice);
 
         assertEquals(List.of(choice), result.personChoices());
+    }
+
+    @Test
+    void withUndoKeepsMessageAndAddsUndo() {
+        var undo = new Undo("l'ajout de Dune", List.of(WatchlistSnapshot.absent(1)));
+        var result = ActionResult.text("Dune ajouté").withUndo(undo);
+
+        assertAll(
+                () -> assertEquals("Dune ajouté", result.message()),
+                () -> assertEquals(List.of(undo), result.undos()));
+    }
+
+    @Test
+    void undoWithoutSnapshotThrows() {
+        assertThrows(IllegalArgumentException.class, () -> new Undo("rien", List.of()));
     }
 
     @Test

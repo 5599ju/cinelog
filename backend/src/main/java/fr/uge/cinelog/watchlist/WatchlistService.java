@@ -94,6 +94,33 @@ public class WatchlistService {
         watchlistRepository.delete(entry(userId, titleId));
     }
 
+    // Etat actuel du titre dans la watchlist (absent s'il n'y est pas), pris avant une action à annuler
+    @Transactional(readOnly = true)
+    public WatchlistSnapshot snapshot(long userId, long titleId) {
+        return watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId)
+                .map(w -> new WatchlistSnapshot(titleId, w.getStatus(), w.getRating(), w.getAddedAt(),
+                        w.getWatchedAt(), w.getRatedAt()))
+                .orElseGet(() -> WatchlistSnapshot.absent(titleId));
+    }
+
+    public void restore(long userId, WatchlistSnapshot snapshot) {
+        Objects.requireNonNull(snapshot);
+        var current = watchlistRepository.findByUser_IdAndTitle_Id(userId, snapshot.titleId());
+        if (snapshot.isAbsent()) {
+            current.ifPresent(watchlistRepository::delete);
+            return;
+        }
+        var entry = current.orElseGet(() -> {
+            var user = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur inconnu : " + userId));
+            var title = titleRepository.findById(snapshot.titleId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Titre inconnu : " + snapshot.titleId()));
+            return watchlistRepository.save(new Watchlist(user, title, snapshot.status()));
+        });
+        entry.restore(snapshot.status(), snapshot.rating(),
+                Objects.requireNonNullElse(snapshot.addedAt(), entry.getAddedAt()), snapshot.watchedAt(), snapshot.ratedAt());
+    }
+
     private Watchlist entry(long userId, long titleId) {
         return watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Titre absent de la watchlist : " + titleId));

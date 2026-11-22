@@ -8,13 +8,17 @@ import TitleDetailsActor from '../components/TitleDetailsActor.vue'
 import { getTitle } from '../api/watchlist'
 import WatchlistPage from './WatchlistPage.vue'
 import {
-  ask, choose, choosePerson, history, HISTORY_PAGE_SIZE, importNetflix, recommendAny,
-  type AssistantResponse, type Choice, type MessageDto, type PersonChoice, type TitleDto
+  ask, choose, choosePerson, history, HISTORY_PAGE_SIZE, importNetflix, recommendAny, undo,
+  type AssistantResponse, type Choice, type MessageDto, type PersonChoice, type TitleDto, type Undo
 } from '../api/assistant'
 
+// page : page de titres affichee (5 par 5)
+// undoable : réponse reçue pendant cette visite (les liens "Annuler" de l'historique sont cachés :
+// la watchlist a pu changer depuis, annuler écraserait ces changements)
+// undone : index des undos deja annulés (le lien devient "Annulé")
 type ChatItem =
   | { role: 'USER', text: string }
-  | { role: 'ASSISTANT', response: AssistantResponse, page: number }   // page : page de titres affichee (5 par 5)
+  | { role: 'ASSISTANT', response: AssistantResponse, page: number, undoable: boolean, undone: number[] }
 
 // Un choix qui attend l'utilisateur (affiche dans le chat, apres la question) : des titres ou des personnes
 type Pending =
@@ -70,7 +74,7 @@ async function run(action: () => Promise<void>) {
 function toItem(message: MessageDto): ChatItem {
   return message.role === 'USER'
     ? { role: 'USER', text: message.content }
-    : { role: 'ASSISTANT', response: JSON.parse(message.content), page: 0 }
+    : { role: 'ASSISTANT', response: JSON.parse(message.content), page: 0, undoable: false, undone: [] }
 }
 
 // Ajoute une page d'historique AVANT les bulles deja affiche
@@ -107,7 +111,7 @@ async function answer(call: () => Promise<AssistantResponse>) {
   await scrollToBottom()
   try {
     const response = await call()
-    items.value.push({ role: 'ASSISTANT', response, page: 0 })
+    items.value.push({ role: 'ASSISTANT', response, page: 0, undoable: true, undone: [] })
     pending.value = [
       ...pending.value,
       ...response.choices.map(choice => ({ kind: 'TITLE' as const, choice })),
@@ -147,6 +151,19 @@ const onChooseTitle = (choice: Choice, titleId: number) => run(async () => {
 const onChoosePerson = (personId: number) => run(async () => {
   pending.value = pending.value.slice(1)
   await answer(() => choosePerson(userId!, personId))
+})
+
+// Lien "Annuler ..." sous un message : on le marque annule (une seule fois) puis le back remet la watchlist
+// comme avant l'action ; sa reponse ("J'ai annulé l'ajout de Dune.") s'affiche dans le chat
+const onUndo = (item: ChatItem & { role: 'ASSISTANT' }, index: number, action: Undo) => run(async () => {
+  if (sending.value || item.undone.includes(index)) return
+  item.undone.push(index)
+  try {
+    await answer(() => undo(userId!, action))
+  } catch (e) {
+    item.undone = item.undone.filter(i => i !== index)   // echec : le lien redevient cliquable
+    throw e
+  }
 })
 
 // "Ignorer" sur un choix RECOMMEND : on passe l'etape du film de depart,
@@ -302,6 +319,15 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
                     <span class="text-xs opacity-70">{{ item.page + 1 }} / {{ pagesOf(item.response.titles) }}</span>
                   </div>
                 </template>
+
+                <!-- un petit lien "Annuler" par action qui a modifie la watchlist (ajout, retrait, statut, note, import) -->
+                <div v-if="item.undoable && item.response.undos?.length" class="mt-1 flex flex-col items-start">
+                  <span v-for="(u, k) in item.response.undos" :key="k" class="text-xs opacity-70">
+                    <template v-if="item.undone.includes(k)">Annulé : {{ u.label }}</template>
+                    <button v-else type="button" class="underline hover:text-[color:var(--cl-tertiary)] disabled:no-underline"
+                            :disabled="sending" @click="onUndo(item, k, u)">↶ Annuler {{ u.label }}</button>
+                  </span>
+                </div>
               </div>
             </template>
 
@@ -345,9 +371,10 @@ const input = 'bg-[color:var(--cl-primary)] text-[color:var(--cl-white)] ring-[c
                   Autres propositions
                 </UButton>
                 <span v-if="pageCount > 1" class="text-xs opacity-70">{{ choicePage + 1 }} / {{ pageCount }}</span>
-                <!-- Ignorer passe l'etape : RECOMMEND -> recommande a partir de tous les films aimes, sinon abandonne -->
+                <!-- Ignorer passe l'etape : RECOMMEND -> recommande a partir de tous les films aimes,
+                     sinon on passe seulement CE choix (le reste de la demande / de l'import est garde, choix suivant affiche) -->
                 <UButton size="sm" variant="ghost" class="underline text-[color:var(--cl-quaternary)]" @click="onSkipChoices">
-                  Ignorer
+                  {{ isRecommend ? 'Ignorer' : pending.length > 1 ? 'Ignorer ce choix (passer au suivant)' : 'Ignorer ce choix' }}
                 </UButton>
               </div>
             </div>
