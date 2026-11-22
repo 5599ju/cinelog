@@ -70,8 +70,10 @@ public class Watchlist {
     // Privée : appelée par le constructeur sans risque de "this escape" (javac -Xlint).
     private void applyStatus(WatchlistStatus newStatus) {
         this.status = Objects.requireNonNull(newStatus);
-        if (newStatus == WatchlistStatus.WATCHED && watchedAt == null) {
-            watchedAt = LocalDateTime.now();
+        if (newStatus != WatchlistStatus.WATCHED) {
+            watchedAt = null;                    // plus "vu" : pas de date de visionnage
+        } else if (watchedAt == null) {
+            watchedAt = LocalDateTime.now();     // passe en "vu" : date du jour (deja vu : on garde la date)
         }
     }
 

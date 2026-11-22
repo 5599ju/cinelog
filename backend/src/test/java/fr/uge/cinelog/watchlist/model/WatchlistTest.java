@@ -91,4 +91,38 @@ class WatchlistTest {
 		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
 		assertThrows(NullPointerException.class, () -> entry.changeWatchedDate(null));
 	}
+
+	// Repasser en "TO_WATCH" ou "WATCHING" efface la date de visionnage
+	@Test
+	void backToWatchClearsWatchedAt() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		entry.changeStatus(WatchlistStatus.TO_WATCH);
+		assertNull(entry.getWatchedAt());
+	}
+
+	@Test
+	void backToWatchingClearsWatchedAt() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		entry.changeStatus(WatchlistStatus.WATCHING);
+		assertNull(entry.getWatchedAt());
+	}
+
+	// Deja WATCHED puis remis en "WATCHED" on garde la date qu'on a choisi
+	@Test
+	void watchedAgainKeepsTheDate() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		entry.changeWatchedDate(LocalDate.now().minusDays(3));
+		entry.changeStatus(WatchlistStatus.WATCHED);
+		assertEquals(LocalDate.now().minusDays(3).atStartOfDay(), entry.getWatchedAt());
+	}
+
+	// "WATCHED" -> "TO_WATCH" -> "WATCHED" nouvelle date
+	@Test
+	void watchedAfterToWatchGetsANewDate() {
+		var entry = new Watchlist(new User("julie"), new Title(), WatchlistStatus.WATCHED);
+		entry.changeWatchedDate(LocalDate.now().minusDays(3));
+		entry.changeStatus(WatchlistStatus.TO_WATCH);
+		entry.changeStatus(WatchlistStatus.WATCHED);
+		assertEquals(LocalDate.now(), entry.getWatchedAt().toLocalDate());
+	}
 }
