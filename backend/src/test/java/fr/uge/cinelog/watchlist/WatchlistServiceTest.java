@@ -1,124 +1,143 @@
 package fr.uge.cinelog.watchlist;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static fr.uge.cinelog.Catalog.INCEPTION;
+import static fr.uge.cinelog.Catalog.INTERSTELLAR;
+import static org.junit.jupiter.api.Assertions.*;
 
-import java.time.LocalDate;
-import java.util.List;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
+import fr.uge.cinelog.Catalog;
+import fr.uge.cinelog.TestApp;
 import fr.uge.cinelog.user.User;
 import fr.uge.cinelog.user.UserRepository;
 import fr.uge.cinelog.watchlist.model.WatchlistStatus;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
-// Tests sur la vraie base H2 : @Transactional annule tout à la fin de chaque test.
-// L'application doit être arrêtée.
-@SpringBootTest(properties = "cinelog.startup.complete-data=false")
-@Transactional
+// Tests sur une bdd en memoire (TestApp) avec le petit catalogue de test (Catalog).
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class WatchlistServiceTest {
-	private static final long MATRIX = 133093;
-	private static final long INCEPTION = 1375666;
 
-	@Autowired WatchlistService watchlistService;
-	@Autowired WatchlistRepository watchlistRepository;
-	@Autowired UserRepository userRepository;
+    private TestApp app;
+    private WatchlistService service;
+    private long userId;
 
-	private long userId;
+    @BeforeAll
+    void start() {
+        app = new TestApp("watchlistservice");
+        service = app.bean(WatchlistService.class);
+        Catalog.insert(app);
+    }
 
-	@BeforeEach
-	void createUser() {
-		userId = userRepository.saveAndFlush(new User("test-service")).getId();
-	}
+    @AfterAll
+    void stop() {
+        app.close();
+    }
 
-	// Vérifie que l'appel est rejeté avec ce code HTTP.
-	private static void assertStatus(HttpStatus expected, Executable call) {
-		var e = assertThrows(ResponseStatusException.class, call);
-		assertEquals(expected, e.getStatusCode());
-	}
+    // avant chaque test
+    @BeforeEach
+    void clean() {
+        app.sql("delete from watchlist", "delete from app_user");
+        userId = app.bean(UserRepository.class).saveAndFlush(new User("alice")).getId();
+    }
 
-	@Test
-	void addThenList() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
-		watchlistService.add(userId, INCEPTION, WatchlistStatus.WATCHING);
-		var titles = watchlistService.list(userId).stream().map(w -> w.title()).toList();
-		assertEquals(List.of("Inception", "The Matrix"), titles);
-	}
+    // Verifie que l'appel est rejete avec ce code HTTP.
+    private static void assertStatus(HttpStatus expected, Executable call) {
+        var e = assertThrows(ResponseStatusException.class, call);
+        assertEquals(expected, e.getStatusCode());
+    }
 
-	@Test
-	void addTwiceIsRejected() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
-		assertStatus(HttpStatus.CONFLICT, () -> watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED));
-	}
+    @Test
+    void addThenListNewestFirst() {
+        service.add(userId, INTERSTELLAR, WatchlistStatus.TO_WATCH);
+        service.add(userId, INCEPTION, WatchlistStatus.WATCHING);
 
-	@Test
-	void addUnknownUserOrTitleIsRejected() {
-		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.add(-1, MATRIX, WatchlistStatus.TO_WATCH));
-		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.add(userId, -1, WatchlistStatus.TO_WATCH));
-	}
+        var titles = service.list(userId).stream().map(WatchlistDto::title).toList();
 
-	@Test
-	void addWithoutStatusIsRejected() {
-		assertStatus(HttpStatus.BAD_REQUEST, () -> watchlistService.add(userId, MATRIX, null));
-	}
+        assertEquals(List.of("Inception", "Interstellar"), titles);
+    }
 
-	@Test
-	void changeStatusRateAndWatchedDate() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
-		watchlistService.changeStatus(userId, MATRIX, WatchlistStatus.WATCHED);
-		watchlistService.rate(userId, MATRIX, 5);
-		var lastWeek = LocalDate.now().minusDays(7);
-		var dto = watchlistService.changeWatchedDate(userId, MATRIX, lastWeek);
-		assertEquals(WatchlistStatus.WATCHED, dto.status());
-		assertEquals(5, dto.rating());
-		assertEquals(lastWeek.atStartOfDay(), dto.watchedAt());
-	}
+    @Test
+    void addTwiceThrows409() {
+        service.add(userId, INCEPTION, WatchlistStatus.TO_WATCH);
 
-	@Test
-	void rateOutOfRangeIsRejected() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED);
-		assertStatus(HttpStatus.BAD_REQUEST, () -> watchlistService.rate(userId, MATRIX, 6));
-	}
+        assertStatus(HttpStatus.CONFLICT, () -> service.add(userId, INCEPTION, WatchlistStatus.WATCHED));
+    }
 
-	@Test
-	void rateOrDateOfUnwatchedTitleIsRejected() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
-		assertStatus(HttpStatus.CONFLICT, () -> watchlistService.rate(userId, MATRIX, 4));
-		assertStatus(HttpStatus.CONFLICT,
-				() -> watchlistService.changeWatchedDate(userId, MATRIX, LocalDate.now().minusDays(1)));
-	}
+    @Test
+    void addUnknownUserOrTitleThrows404() {
+        assertAll(
+                () -> assertStatus(HttpStatus.NOT_FOUND, () -> service.add(-1, INCEPTION, WatchlistStatus.TO_WATCH)),
+                () -> assertStatus(HttpStatus.NOT_FOUND, () -> service.add(userId, -1, WatchlistStatus.TO_WATCH)));
+    }
 
-	@Test
-	void futureWatchedDateIsRejected() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.WATCHED);
-		assertStatus(HttpStatus.BAD_REQUEST,
-				() -> watchlistService.changeWatchedDate(userId, MATRIX, LocalDate.now().plusDays(1)));
-	}
+    @Test
+    void addWithoutStatusThrows400() {
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.add(userId, INCEPTION, null));
+    }
 
-	@Test
-	void removeDeletesTheRow() {
-		watchlistService.add(userId, MATRIX, WatchlistStatus.TO_WATCH);
-		watchlistService.remove(userId, MATRIX);
-		watchlistRepository.flush();
-		assertTrue(watchlistRepository.findByUser_IdAndTitle_Id(userId, MATRIX).isEmpty());
-		assertTrue(watchlistService.list(userId).isEmpty());
-	}
+    @Test
+    void listOfUnknownUserThrows404() {
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.list(-1));
+    }
 
-	@Test
-	void removeAbsentTitleIsRejected() {
-		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.remove(userId, MATRIX));
-	}
+    @Test
+    void changeStatusRateAndWatchedDate() {
+        service.add(userId, INCEPTION, WatchlistStatus.TO_WATCH);
+        service.changeStatus(userId, INCEPTION, WatchlistStatus.WATCHED);
+        service.rate(userId, INCEPTION, 5);
+        var lastWeek = LocalDate.now().minusDays(7);
 
-	@Test
-	void listOfUnknownUserIsRejected() {
-		assertStatus(HttpStatus.NOT_FOUND, () -> watchlistService.list(-1));
-	}
+        var dto = service.changeWatchedDate(userId, INCEPTION, lastWeek);
+
+        assertAll(
+                () -> assertEquals(WatchlistStatus.WATCHED, dto.status()),
+                () -> assertEquals(5, dto.rating()),
+                () -> assertEquals(lastWeek.atStartOfDay(), dto.watchedAt()));
+    }
+
+    @Test
+    void rateOutOfRangeThrows400() {
+        service.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.rate(userId, INCEPTION, 6));
+    }
+
+    @Test
+    void rateOrDateOfUnwatchedTitleThrows409() {
+        service.add(userId, INCEPTION, WatchlistStatus.TO_WATCH);
+
+        assertAll(
+                () -> assertStatus(HttpStatus.CONFLICT, () -> service.rate(userId, INCEPTION, 4)),
+                () -> assertStatus(HttpStatus.CONFLICT,
+                        () -> service.changeWatchedDate(userId, INCEPTION, LocalDate.now().minusDays(1))));
+    }
+
+    @Test
+    void futureWatchedDateThrows400() {
+        service.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+
+        assertStatus(HttpStatus.BAD_REQUEST,
+                () -> service.changeWatchedDate(userId, INCEPTION, LocalDate.now().plusDays(1)));
+    }
+
+    @Test
+    void removeDeletesTheRow() {
+        service.add(userId, INCEPTION, WatchlistStatus.TO_WATCH);
+
+        service.remove(userId, INCEPTION);
+
+        assertTrue(service.list(userId).isEmpty());
+    }
+
+    @Test
+    void removeAbsentTitleThrows404() {
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.remove(userId, INCEPTION));
+    }
 }
