@@ -3,6 +3,10 @@ package fr.uge.cinelog.user;
 import static org.junit.jupiter.api.Assertions.*;
 
 import fr.uge.cinelog.TestApp;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,5 +118,32 @@ class UserServiceTest {
         var users = service.findAll();
 
         assertEquals(2, users.size());
+    }
+
+    // ---------- concurrence ----------
+
+    // 10 inscriptions du meme pseudo en meme temps la base n'en accepte qu'une,
+    // les 9 autres doivent recevoir un 409 (pas une erreur 500).
+    @Test
+    void registerSamePseudoInParallelOnlyOneSucceeds() throws InterruptedException {
+        var results = new ArrayList<Future<?>>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (var i = 0; i < 10; i++) {
+                results.add(executor.submit(() -> service.register("alice")));
+            }
+        } // 
+
+        var created = 0;
+        for (var result : results) {
+            try {
+                result.get();
+                created++;
+            } catch (ExecutionException e) {
+                var conflict = assertInstanceOf(ResponseStatusException.class, e.getCause());
+                assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+            }
+        }
+        assertEquals(1, created);
+        assertEquals(1, service.findAll().size());
     }
 }

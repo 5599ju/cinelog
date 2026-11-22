@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +49,13 @@ public class WatchlistService {
         if (watchlistRepository.findByUser_IdAndTitle_Id(userId, titleId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Titre déjà dans la watchlist : " + titleId);
         }
-        return WatchlistDto.from(watchlistRepository.save(new Watchlist(user, title, status)));
+        try {
+            return WatchlistDto.from(watchlistRepository.saveAndFlush(new Watchlist(user, title, status)));
+        } catch (DataIntegrityViolationException _) {
+            // 2 ajouts du meme titre en meme temps les deux passent le test au-dessus,
+            // la base refuse le 2e (cle primaire user_id + title_id) -> 409 au lieu d'une erreur 500
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Titre déjà dans la watchlist : " + titleId);
+        }
     }
 
     public WatchlistDto changeStatus(long userId, long titleId, WatchlistStatus status) {
