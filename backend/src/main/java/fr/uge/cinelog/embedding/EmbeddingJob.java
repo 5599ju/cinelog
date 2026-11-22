@@ -2,7 +2,9 @@ package fr.uge.cinelog.embedding;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -59,25 +61,12 @@ public final class EmbeddingJob {
 		var skipped = new HashSet<Long>();
 		try {
 			while (true) {
-				// Au plus skipped.size() titres ignorés dans la réponse : il en reste toujours BATCH à traiter
-				var ids = repository.findTitleIdsWithoutEmbedding(Limit.of(BATCH + skipped.size()))
-						.stream().filter(id -> !skipped.contains(id)).toList();
+				var ids = nextBatch(skipped);
 				if (ids.isEmpty()) {
-					break;
+					break;   // plus aucun titre a calculer
 				}
-				// Calcul hors transaction : un lot prend une quinzaine de secondes.
-				var embeddings = new ArrayList<Embedding>();
-				for (var document : service.documents(ids)) {
-					try {
-						embeddings.add(new Embedding(document.titleId(), service.vector(document.text())));
-					} catch (RuntimeException e) {
-						LOGGER.warn("Embeddings : titre {} ignoré ({})", document.titleId(), e.getMessage());
-					}
-				}
-				repository.saveAll(embeddings);
-				embeddings.forEach(e -> index.put(e.getTitleId(), e.getVector()));
-				var computed = embeddings.stream().map(Embedding::getTitleId).collect(Collectors.toSet());
-				ids.stream().filter(id -> !computed.contains(id)).forEach(skipped::add);
+				var embeddings = compute(ids);
+				save(ids, embeddings, skipped);
 				done += embeddings.size();
 				LOGGER.info("Embeddings : {} titres calculés ({} ms/titre, {} ignorés)",
 						done, (System.nanoTime() - start) / 1_000_000 / Math.max(done, 1), skipped.size());
@@ -87,5 +76,32 @@ public final class EmbeddingJob {
 			// Erreur qui ne vient pas d'un titre (base, index...) : on s'arrête.
 			LOGGER.error("Embeddings : arrêt après {} titres, relancer l'application pour reprendre", done, e);
 		}
+	}
+
+	// Prochain lot de titres sans vecteur.
+	private List<Long> nextBatch(Set<Long> skipped) {
+		return repository.findTitleIdsWithoutEmbedding(Limit.of(BATCH + skipped.size()))
+				.stream().filter(id -> !skipped.contains(id)).toList();
+	}
+
+	// Vecteur de chaque titre du lot. 
+	private List<Embedding> compute(List<Long> ids) {
+		var embeddings = new ArrayList<Embedding>();
+		for (var document : service.documents(ids)) {
+			try {
+				embeddings.add(new Embedding(document.titleId(), service.vector(document.text())));
+			} catch (RuntimeException e) {
+				LOGGER.warn("Embeddings : titre {} ignoré ({})", document.titleId(), e.getMessage());
+			}
+		}
+		return embeddings;
+	}
+
+	// Enregistre le lot en base, l'ajoute à l'index, et retient (skipped) les titres du lot restés sans vecteur.
+	private void save(List<Long> ids, List<Embedding> embeddings, Set<Long> skipped) {
+		repository.saveAll(embeddings);
+		embeddings.forEach(e -> index.put(e.getTitleId(), e.getVector()));
+		var computed = embeddings.stream().map(Embedding::getTitleId).collect(Collectors.toSet());
+		ids.stream().filter(id -> !computed.contains(id)).forEach(skipped::add);
 	}
 }
