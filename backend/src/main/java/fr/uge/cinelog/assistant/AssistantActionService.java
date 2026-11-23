@@ -82,6 +82,7 @@ public class AssistantActionService {
         return safely(() -> switch (action) {
             case Add a -> onTitle(userId, a, a.title());
             case Remove r -> onTitle(userId, r, r.title());
+            case Clear _ -> clear(userId);
             case ChangeStatus c -> onTitle(userId, c, c.title());
             case Rate r -> onTitle(userId, r, r.title());
             case Info i -> onTitle(userId, i, i.title());
@@ -134,7 +135,7 @@ public class AssistantActionService {
             case Info _ -> info(title);
             case Similar s -> similar(title, s.filter());
             case Recommend r -> recommendFrom(userId, title, r.filter());
-            case Help _, Search _, PersonSearch _, Unknown _ ->
+            case Help _, Search _, PersonSearch _, Unknown _, Clear _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
     }
@@ -186,6 +187,18 @@ public class AssistantActionService {
     private ActionResult remove(long userId, TitleSummaryDto title) {
         watchlistService.remove(userId, title.id());
         return ActionResult.text(title.title() + " retiré de ta watchlist.");
+    }
+
+    private ActionResult clear(long userId) {
+        var before = watchlistService.list(userId).stream()
+                .map(w -> new WatchlistSnapshot(w.titleId(), w.status(), w.rating(), w.addedAt(), w.watchedAt(), w.ratedAt()))
+                .toList();   
+        if (before.isEmpty()) {
+            return ActionResult.text("Ta watchlist est déjà vide.");
+        }
+        watchlistService.clear(userId);
+        return ActionResult.text("J'ai vidé ta watchlist (" + before.size() + " titres retirés).")
+                .withUndo(new Undo("le vidage de ta watchlist", before));
     }
 
     // CHANGE_STATUS : passe le titre en TO_WATCH, WATCHING ou WATCHED.

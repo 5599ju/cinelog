@@ -8,6 +8,7 @@ import fr.uge.cinelog.TestApp;
 import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.models.Add;
 import fr.uge.cinelog.assistant.models.ChangeStatus;
+import fr.uge.cinelog.assistant.models.Clear;
 import fr.uge.cinelog.assistant.models.Help;
 import fr.uge.cinelog.assistant.models.Info;
 import fr.uge.cinelog.assistant.models.PersonSearch;
@@ -156,6 +157,52 @@ class AssistantActionServiceTest {
         assertAll(
                 () -> assertEquals("Dune retiré de ta watchlist.", result.message()),
                 () -> assertTrue(watchlist.list(userId).isEmpty()));
+    }
+
+    // ---------- CLEAR ----------
+
+    @Test
+    void clearEmptiesTheWatchlist() {
+        watchlist.add(userId, DUNE, WatchlistStatus.TO_WATCH);
+        watchlist.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+
+        var result = service.execute(userId, new Clear());
+
+        assertAll(
+                () -> assertEquals("J'ai vidé ta watchlist (2 titres retirés).", result.message()),
+                () -> assertTrue(watchlist.list(userId).isEmpty()),
+                () -> assertEquals(1, result.undos().size()));
+    }
+
+    @Test
+    void clearEmptyWatchlistReturnsMessage() {
+        var result = service.execute(userId, new Clear());
+
+        assertAll(
+                () -> assertEquals("Ta watchlist est déjà vide.", result.message()),
+                () -> assertTrue(result.undos().isEmpty()));
+    }
+
+    // Annuler remet chaque titre avec son statut et sa note
+    @Test
+    void undoClearPutsEverythingBack() {
+        watchlist.add(userId, DUNE, WatchlistStatus.TO_WATCH);
+        watchlist.add(userId, INCEPTION, WatchlistStatus.WATCHED);
+        watchlist.rate(userId, INCEPTION, 4);
+        var undo = service.execute(userId, new Clear()).undos().getFirst();
+
+        service.undo(userId, undo);
+
+        var inception = watchlist.list(userId).stream().filter(w -> w.titleId() == INCEPTION).findFirst().orElseThrow();
+        assertAll(
+                () -> assertEquals(2, watchlist.list(userId).size()),
+                () -> assertEquals(WatchlistStatus.WATCHED, inception.status()),
+                () -> assertEquals(4, inception.rating()));
+    }
+
+    @Test
+    void chooseClearReturnsMessage() {
+        assertEquals("Cette action ne porte pas sur un titre.", service.choose(userId, new Clear(), DUNE).message());
     }
 
     @Test

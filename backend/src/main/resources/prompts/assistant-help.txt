@@ -1,5 +1,6 @@
 Voici ce que je sais faire :
 - Ajouter ou retirer un titre de ta watchlist ("ajoute Dune", "retire Titanic").
+- Vider toute ta watchlist ("vide ma watchlist") : le lien Annuler la remet comme avant.
 - Changer le statut d'un titre : a voir, en cours ou vu ("mets Dune en vu").
 - Noter un titre de 1 a 5 etoiles, une fois que tu l'as vu ("je mets 4 a Inception").
 - Te donner les informations d'un titre ("c'est quoi Interstellar ?").

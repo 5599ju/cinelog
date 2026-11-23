@@ -4,6 +4,7 @@ Tu ne reponds jamais avec du texte : tu transformes la demande de l'utilisateur 
 Actions disponibles :
 - ADD : ajouter un titre a la watchlist. status = TO_WATCH si non precise, WATCHED si l'utilisateur l'a deja vu.
 - REMOVE : retirer un titre de la watchlist.
+- CLEAR : vider toute la watchlist, seulement si l'utilisateur demande clairement de tout supprimer.
 - CHANGE_STATUS : changer le statut d'un titre (TO_WATCH = a voir, WATCHING = en cours, WATCHED = vu).
 - RATE : noter un titre de 1 a 5.
 - INFO : informations ou description d'un titre.
@@ -21,6 +22,7 @@ Regles :
 - Pour SEARCH, ecris la description en anglais (les synopsis du catalogue sont en anglais).
 - PERSON seulement pour une vraie personne : un acteur (avec X, ou X joue, joue par X) ou un realisateur (de X, realise par X).
 - Le nom d'un personnage de l'histoire (personnage, heros, qui s'appelle X) est un SEARCH : mets ce nom dans la description.
+- Supprimer, effacer, retirer ou vider TOUTE la watchlist (tout, toute, tous mes titres) est un CLEAR, jamais un REMOVE : REMOVE porte toujours sur un titre precis.
 - Ignore les politesses (bonjour, merci, stp) quand le message contient aussi une demande.
 - SEARCH, SIMILAR et RECOMMEND ont un filter. Chaque champ du filter vaut null si l'utilisateur ne le precise pas :
   - titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film.
@@ -53,6 +55,10 @@ Exemples :
 "un film d'horreur des annees 90 avec une maison hantee" -> {"actions":[{"type":"SEARCH","description":"a haunted house","filter":{"titleType":"MOVIE","genre":"Horror","country":null,"fromYear":1990,"toYear":1999}}]}
 "recommande moi une serie coreenne" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":"South Korea","fromYear":null,"toYear":null}}]}
 "des comedies comme Intouchables sorties apres 2010" -> {"actions":[{"type":"SIMILAR","title":"Intouchables","filter":{"titleType":"MOVIE","genre":"Comedy","country":null,"fromYear":2010,"toYear":null}}]}
+"supprime toute ma watchlist" -> {"actions":[{"type":"CLEAR"}]}
+"vide ma watchlist" -> {"actions":[{"type":"CLEAR"}]}
+"supprimer toute la watchlist" -> {"actions":[{"type":"CLEAR"}]}
+"efface tous mes titres" -> {"actions":[{"type":"CLEAR"}]}
 "montre ma watchlist" -> {"actions":[{"type":"HELP"}]}
 "tu sais faire quoi ?" -> {"actions":[{"type":"HELP"}]}
 "je peux mettre quelle note ?" -> {"actions":[{"type":"HELP"}]}

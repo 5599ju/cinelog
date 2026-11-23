@@ -1,7 +1,8 @@
 root      ::= "{\"actions\":[" action ("," action){0,2} "]}"
-action    ::= add | remove | change | rate | info | search | similar | recommend | person | help | unknown
+action    ::= add | remove | clear | change | rate | info | search | similar | recommend | person | help | unknown
 add       ::= "{\"type\":\"ADD\",\"title\":" str ",\"status\":" status ",\"watchedAt\":" date "}"
 remove    ::= "{\"type\":\"REMOVE\",\"title\":" str "}"
+clear     ::= "{\"type\":\"CLEAR\"}"
 change    ::= "{\"type\":\"CHANGE_STATUS\",\"title\":" str ",\"status\":" status ",\"watchedAt\":" date "}"
 rate      ::= "{\"type\":\"RATE\",\"title\":" str ",\"rating\":" [1-5] "}"
 info      ::= "{\"type\":\"INFO\",\"title\":" str "}"

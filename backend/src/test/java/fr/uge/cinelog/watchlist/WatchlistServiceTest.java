@@ -136,6 +136,27 @@ class WatchlistServiceTest {
         assertTrue(service.list(userId).isEmpty());
     }
 
+    // ---------- clear ----------
+
+    @Test
+    void clearRemovesOnlyHisWatchlist() {
+        var bob = app.bean(UserRepository.class).saveAndFlush(new User("bob")).getId();
+        service.add(userId, INCEPTION, WatchlistStatus.TO_WATCH);
+        service.add(userId, INTERSTELLAR, WatchlistStatus.WATCHED);
+        service.add(bob, INCEPTION, WatchlistStatus.TO_WATCH);
+
+        service.clear(userId);
+
+        assertAll(
+                () -> assertTrue(service.list(userId).isEmpty()),
+                () -> assertEquals(1, service.list(bob).size()));
+    }
+
+    @Test
+    void clearUnknownUserThrows404() {
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.clear(-1));
+    }
+
     @Test
     void removeAbsentTitleThrows404() {
         assertStatus(HttpStatus.NOT_FOUND, () -> service.remove(userId, INCEPTION));

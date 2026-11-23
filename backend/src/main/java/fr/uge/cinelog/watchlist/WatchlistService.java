@@ -94,6 +94,13 @@ public class WatchlistService {
         watchlistRepository.delete(entry(userId, titleId));
     }
 
+    public void clear(long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur inconnu : " + userId);
+        }
+        watchlistRepository.deleteByUser_Id(userId);
+    }
+
     // Etat actuel du titre dans la watchlist (absent s'il n'y est pas), pris avant une action à annuler
     @Transactional(readOnly = true)
     public WatchlistSnapshot snapshot(long userId, long titleId) {

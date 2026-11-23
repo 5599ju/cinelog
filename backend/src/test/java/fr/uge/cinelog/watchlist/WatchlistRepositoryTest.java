@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class WatchlistRepositoryTest {
@@ -76,6 +77,17 @@ class WatchlistRepositoryTest {
 
         assertTrue(found.isPresent());
         assertEquals(WatchlistStatus.WATCHING, found.get().getStatus());
+    }
+
+    @Test
+    void deleteByUserRemovesHisRows() {
+        save(alice, INCEPTION, WatchlistStatus.TO_WATCH);
+        save(alice, INTERSTELLAR, WatchlistStatus.WATCHED);
+
+        app.bean(TransactionTemplate.class)
+                .executeWithoutResult(_ -> repository.deleteByUser_Id(alice.getId()));   // un delete derive doit etre dans une transaction
+
+        assertTrue(repository.findByUser_IdOrderByAddedAtDesc(alice.getId()).isEmpty());
     }
 
     @Test

@@ -39,6 +39,11 @@ class AssistantActionTest {
     }
 
     @Test
+    void readClear() {
+        assertEquals(new Clear(), read("{\"type\":\"CLEAR\"}"));
+    }
+
+    @Test
     void readHelpAndUnknown() {
         assertAll(
                 () -> assertEquals(new Help(), read("{\"type\":\"HELP\"}")),

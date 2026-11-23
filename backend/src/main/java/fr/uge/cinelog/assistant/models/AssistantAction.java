@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Add.class, name = "ADD"),
         @JsonSubTypes.Type(value = Remove.class, name = "REMOVE"),
+        @JsonSubTypes.Type(value = Clear.class, name = "CLEAR"),
         @JsonSubTypes.Type(value = ChangeStatus.class, name = "CHANGE_STATUS"),
         @JsonSubTypes.Type(value = Rate.class, name = "RATE"),
         @JsonSubTypes.Type(value = Info.class, name = "INFO"),
@@ -21,7 +22,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 
 })
-public sealed interface AssistantAction permits Add,Remove,ChangeStatus,Rate,Info,Search,Similar,Recommend,PersonSearch,Help,Unknown {
+public sealed interface AssistantAction permits Add,Remove,Clear,ChangeStatus,Rate,Info,Search,Similar,Recommend,PersonSearch,Help,Unknown {
 
 
 

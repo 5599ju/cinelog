@@ -18,4 +18,7 @@ public interface WatchlistRepository extends JpaRepository<Watchlist, WatchlistI
 
 	// Cherche une ligne (utilisateur, titre), si le titre est dans sa watchlist
 	Optional<Watchlist> findByUser_IdAndTitle_Id(Long userId, Long titleId);
+
+	// Supprime toute la watchlist d'un utilisateur (action CLEAR)
+	void deleteByUser_Id(Long userId);
 }
