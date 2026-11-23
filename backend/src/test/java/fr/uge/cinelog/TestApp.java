@@ -20,10 +20,8 @@ public final class TestApp implements AutoCloseable {
                 "--spring.datasource.password=",
                 "--spring.jpa.hibernate.ddl-auto=create-drop",//cree bd au demarrage et supprime à l'arret
                 "--server.port=0",//port au hasard
-                "--cinelog.startup.complete-data=false",//pas de complétion TMDb/embeddings au démarrage
-                // objets crees seulement quand un test les demande : les modeles (LLM, embeddings) ne sont
-                // charges que par les tests qui s'en servent 
-                "--spring.main.lazy-initialization=true");
+                "--cinelog.startup.complete-data=false"//pas de complétion TMDb/embeddings au démarrage
+                );
     }
     //demande class que spring creer automatiquement comme les fichier class repo
     public <T> T bean(Class<T> type) {
