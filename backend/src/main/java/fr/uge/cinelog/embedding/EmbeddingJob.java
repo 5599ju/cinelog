@@ -17,11 +17,7 @@ import org.springframework.stereotype.Component;
 import fr.uge.cinelog.embedding.model.Embedding;
 
 // Remplit l'index au démarrage, puis calcule le vecteur des titres qui ont un synopsis mais pas encore
-// de vecteur (lancé par DataCompletion).
-// Un seul thread : llama.cpp utilise déjà tous les cœurs pour un calcul (4 calculs en parallèle
-// ne vont que 20 % plus vite). Environ 150 à 180 ms par titre sur un processeur 8 cœurs.
-// Un titre en erreur (ex. texte trop long pour le modèle) est ignoré sans bloquer les autres.
-// Chaque lot est enregistré dès qu'il est calculé : une relance reprend là où on s'était arrêté.
+// de vecteur (lancé par DataCompletion)
 @Component
 public final class EmbeddingJob {
 	private static final Logger LOGGER = LoggerFactory.getLogger(EmbeddingJob.class);
@@ -55,27 +51,29 @@ public final class EmbeddingJob {
 	// Calcule tous les vecteurs manquants. Bloquant : appelé par DataCompletion dans son propre thread.
 	public void run() {
 		LOGGER.info("Embeddings : {} titres à calculer", repository.countTitlesWithoutEmbedding());
-		var done = 0;
-		var start = System.nanoTime();
 		// Titres sans vecteur après leur lot : ignorés jusqu'à la fin de la tâche, sinon ils reviendraient sans fin
 		var skipped = new HashSet<Long>();
 		try {
-			while (true) {
-				var ids = nextBatch(skipped);
-				if (ids.isEmpty()) {
-					break;   // plus aucun titre a calculer
-				}
-				var embeddings = compute(ids);
-				save(ids, embeddings, skipped);
-				done += embeddings.size();
-				LOGGER.info("Embeddings : {} titres calculés ({} ms/titre, {} ignorés)",
-						done, (System.nanoTime() - start) / 1_000_000 / Math.max(done, 1), skipped.size());
-			}
+			var done = computeAll(skipped);
 			LOGGER.info("Embeddings : terminé, {} titres calculés, {} ignorés", done, skipped.size());
 		} catch (RuntimeException e) {
 			// Erreur qui ne vient pas d'un titre (base, index...) : on s'arrête.
-			LOGGER.error("Embeddings : arrêt après {} titres, relancer l'application pour reprendre", done, e);
+			LOGGER.error("Embeddings : arrêt, relancer l'application pour reprendre", e);
 		}
+	}
+
+	// Calcule les lots un par un jusqu'à ce qu'il n'y ait plus de titre sans vecteur
+	private int computeAll(Set<Long> skipped) {
+		var done = 0;
+		var start = System.nanoTime();
+		for (var ids = nextBatch(skipped); !ids.isEmpty(); ids = nextBatch(skipped)) {
+			var embeddings = compute(ids);
+			save(ids, embeddings, skipped);
+			done += embeddings.size();
+			LOGGER.info("Embeddings : {} titres calculés ({} ms/titre, {} ignorés)",
+					done, (System.nanoTime() - start) / 1_000_000 / Math.max(done, 1), skipped.size());
+		}
+		return done;
 	}
 
 	// Prochain lot de titres sans vecteur.
