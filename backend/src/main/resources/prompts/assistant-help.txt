@@ -1,12 +1,12 @@
 Voici ce que je sais faire :
 - Ajouter ou retirer un titre de ta watchlist ("ajoute Dune", "retire Titanic").
 - Vider toute ta watchlist ("vide ma watchlist") : le lien Annuler la remet comme avant.
-- Changer le statut d'un titre : a voir, en cours ou vu ("mets Dune en vu").
-- Noter un titre de 1 a 5 etoiles, une fois que tu l'as vu ("je mets 4 a Inception").
+- Changer le statut d'un titre : à voir, en cours ou vu ("mets Dune en vu").
+- Noter un titre de 1 a 5 etoiles, une fois que tu l'as vu ("je mets 4 à Inception").
 - Te donner les informations d'un titre ("c'est quoi Interstellar ?").
 - Te recommander des titres selon tes gouts ("recommande-moi une serie").
+- Te faire sortir de tes habitudes avec des titres tres differents de ce que tu regardes ("un film different de ce que je regarde", "une serie peu connue que je ne regarderais pas d'habitude").
 - Trouver les titres d'un acteur ou d'un realisateur ("des films avec DiCaprio").
-- Trouver des titres similaires a un titre ("des films comme Inception").
-- Retrouver un titre a partir de son histoire ("le film ou un hacker decouvre que le monde est une simulation").
-3 actions maximum par message.
-Ta watchlist est affichee a gauche de l'ecran.
+- Trouver des titres similaires à un titre ("des films comme Inception").
+- Retrouver un titre à partir de son histoire ("le film ou un hacker decouvre que le monde est une simulation").
+Ta watchlist est affichée a gauche de l'ecran.

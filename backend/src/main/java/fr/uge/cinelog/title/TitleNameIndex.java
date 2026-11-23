@@ -3,29 +3,39 @@ package fr.uge.cinelog.title;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
 // Noms de tous les titres en mémoire, les plus votés d'abord.
 // Un "like '%dune%'" ne peut pas utiliser d'index : H2 lisait toute la table title (synopsis compris)
-// à chaque recherche, environ 3 s, et une action de l'assistant en fait deux (exacte puis approchée).
-// Ici on parcourt une liste en mémoire : quelques millisecondes.
-// Les noms ne changent jamais après l'import (TMDb ne complète que synopsis, affiche et pays).
 @Component
 final class TitleNameIndex {
 	private record Name(long id, String lowerTitle) {}
 
 	private final List<Name> names;
+	// Votes IMDb de chaque titre
+	private final Map<Long, Long> votes;
 
 	TitleNameIndex(TitleRepository titleRepository) {
 		Objects.requireNonNull(titleRepository);
+		var all = titleRepository.findAllNames();
 		// Trié une fois ici : un filtre garde l'ordre, les résultats sont donc déjà les plus votés d'abord.
-		this.names = titleRepository.findAllNames().stream()
+		this.names = all.stream()
 				.sorted(Comparator.comparing(TitleName::imdbVotes, Comparator.nullsLast(Comparator.reverseOrder())))
 				.map(name -> new Name(name.id(), lower(name.title())))
 				.toList();
+		this.votes = all.stream()
+				.filter(name -> name.imdbVotes() != null)
+				.collect(Collectors.toUnmodifiableMap(TitleName::id, TitleName::imdbVotes));
+	}
+
+	// Votes IMDb du titre, 0 s'ils sont inconnus
+	long votes(long titleId) {
+		return votes.getOrDefault(titleId, 0L);
 	}
 
 	// Ids des titres qui s'appellent exactement text (sans tenir compte de la casse), max au plus.

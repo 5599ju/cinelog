@@ -14,6 +14,12 @@ public record WatchlistSnapshot(long titleId, WatchlistStatus status, Integer ra
 		if (titleId < 1) {
 			throw new IllegalArgumentException("titleId doit etre >= 1");
 		}
+		if (status == null && (rating != null || addedAt != null || watchedAt != null || ratedAt != null)) {
+			throw new IllegalArgumentException("un titre absent de la watchlist n'a ni note ni dates");
+		}
+		if (rating != null && (rating < 1 || rating > 5)) {
+			throw new IllegalArgumentException("note entre 1 et 5 : " + rating);
+		}
 	}
 
 	// Le titre n'etait pas dans la watchlist

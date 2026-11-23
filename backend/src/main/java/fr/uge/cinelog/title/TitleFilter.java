@@ -4,9 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import fr.uge.cinelog.title.model.TitleType;
 
 
-public record TitleFilter(TitleType titleType, String genre, String country, Integer fromYear, Integer toYear) {
+public record TitleFilter(TitleType titleType, String genre, String country, Integer fromYear, Integer toYear, boolean lesserKnown) {
+    public static final long LESSER_KNOWN_MAX_VOTES = 20_000;
     // Aucun filtre : utilise quand l'action est envoyee sans filtre (ex. depuis Swagger).
-    public static final TitleFilter NONE = new TitleFilter(null, null, null, null, null);
+    public static final TitleFilter NONE = new TitleFilter(null, null, null, null, null, false);
 
     public TitleFilter {
         genre = blankToNull(genre);
@@ -16,6 +17,10 @@ public record TitleFilter(TitleType titleType, String genre, String country, Int
         }
     }
 
+    public TitleFilter(TitleType titleType, String genre, String country, Integer fromYear, Integer toYear) {
+        this(titleType, genre, country, fromYear, toYear, false);
+    }
+
     // vrai si aucun critere n'est donne : on cherche alors dans tout le catalogue.
     // JsonIgnore : sinon Jackson voit isEmpty comme un getter et ajoute "empty" dans le JSON.
     @JsonIgnore
@@ -23,9 +28,8 @@ public record TitleFilter(TitleType titleType, String genre, String country, Int
         return equals(NONE);
     }
 
-    // Meme filtre sans le type (film / serie) : "une serie romantique" garde les films romantiques
-    public TitleFilter withoutType() {
-        return new TitleFilter(null, genre, country, fromYear, toYear);
+    public TitleFilter forLikedTitles() {
+        return new TitleFilter(null, genre, country, fromYear, toYear, false);
     }
 
     private static String blankToNull(String text) {

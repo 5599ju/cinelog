@@ -60,6 +60,8 @@ public class AssistantActionService {
     private static final int MIN_LIKED_RATING = 4;
     // "Ignorer" se base sur MAX_SEEDS titres aimés qui sont utilisés comme point de depart
     private static final int MAX_SEEDS = 10;
+    // poids du bonus de popularité pour DISCOVER, rank = eloignement + DISCOVER_POPULARITY_WEIGHT * log10(votes)
+    private static final double DISCOVER_POPULARITY_WEIGHT = 0.1;
 
     private final WatchlistService watchlistService;
     private final TitleService titleService;
@@ -90,6 +92,7 @@ public class AssistantActionService {
             case Search s -> search(s);
             case Similar s -> onTitle(userId, s, s.title());
             case Recommend r -> recommend(userId, r);
+            case Discover d -> discover(userId, d);
             case PersonSearch p -> person(p);
             case Unknown _ ->
                     ActionResult.text("Je ne peux t'aider que sur les films, les séries et ta watchlist.");
@@ -135,7 +138,7 @@ public class AssistantActionService {
             case Info _ -> info(title);
             case Similar s -> similar(title, s.filter());
             case Recommend r -> recommendFrom(userId, title, r.filter());
-            case Help _, Search _, PersonSearch _, Unknown _, Clear _ ->
+            case Help _, Search _, Discover _, PersonSearch _, Unknown _, Clear _ ->
                     throw new IllegalArgumentException("Cette action ne porte pas sur un titre.");
         };
     }
@@ -257,7 +260,16 @@ public class AssistantActionService {
 // et que la ressemblance (le sens) reste le critere principal
     private static double rank(SemanticMatch match) {
         var votes = Objects.requireNonNullElse(match.title().imdbVotes(), 1L);
-        return match.score() + POPULARITY_WEIGHT * Math.log10(votes);
+        return match.score() + popularity(votes, POPULARITY_WEIGHT);
+    }
+
+    // Bonus de popularite, le même pour RECOMMEND / SIMILAR / SEARCH (rank) et DISCOVER : weight * log10(votes)
+    // Seul le poids change (POPULARITY_WEIGHT ou DISCOVER_POPULARITY_WEIGHT)
+    private static double popularity(long votes, double weight) {
+        if (weight < 0) {
+            throw new IllegalArgumentException("poids negatif : " + weight);
+        }
+        return weight * Math.log10(Math.max(1, votes));
     }
 
    private Predicate<Long> allowed(TitleFilter filter) {
@@ -281,7 +293,7 @@ public class AssistantActionService {
         if (liked.isEmpty()) {
             return ActionResult.text("Note des titres que tu as vus (4 ou 5 etoiles) pour que je puisse te recommander.");
         }
-        var keep = allowed(action.filter().withoutType());
+        var keep = allowed(action.filter().forLikedTitles());
         var likedInFilter = liked.stream().filter(keep).collect(Collectors.toCollection(ArrayList::new));
         if (likedInFilter.isEmpty()) {
             return recommendAny(userId, action.filter());
@@ -314,7 +326,7 @@ public class AssistantActionService {
         if (titles.isEmpty()) {
             return ActionResult.text("Je n'ai trouvé aucun titre à te recommander à partir de " + title.title() + ".");
         }
-        return ActionResult.withTitles("Parce que tu as aimé " + title.title() + ", je te recommande :", titles);
+        return ActionResult.withTitles("Parce que tu as aimé " + title.title() + ", je te recommande" + lesserKnown(filter) + " :", titles);
     }
 
     // "Ignorer" sur le choix (ou aucun film aime dans le filtre) : recommandations a partir de tous les films aimés
@@ -331,7 +343,7 @@ public class AssistantActionService {
             if (titles.isEmpty()) {
                 return ActionResult.text("Je n'ai trouvé aucun titre à te recommander.");
             }
-            return ActionResult.withTitles("D'après les titres que tu as aimés, je te recommande :", titles);
+            return ActionResult.withTitles("D'après les titres que tu as aimés, je te recommande" + lesserKnown(filter) + " :", titles);
         });
     }
 
@@ -357,6 +369,41 @@ public class AssistantActionService {
                 .map(match -> titleService.findById(match.title().id()))
                 .flatMap(Optional::stream)
                 .toList();
+    }
+
+    // DISCOVER : découvrir des titres qui sont différents de ce que l'utilisateur regarde habituellement
+    private ActionResult discover(long userId, Discover action) {
+        var watchlist = watchlistService.list(userId).stream().map(WatchlistDto::titleId).collect(Collectors.toSet());
+        if (watchlist.isEmpty()) {
+            return ActionResult.text("Je ne connais pas encore tes habitudes : ajoute à ta watchlist des titres "
+                    + "que tu regardes (ou importe ton historique Netflix), puis redemande-moi.");
+        }
+        var titles = farthestTitles(watchlist, action.filter());
+        if (titles.isEmpty()) {
+            return ActionResult.text("Je n'ai pas trouvé de titres différents de ce que tu regardes.");
+        }
+        return ActionResult.withTitles("Voici des titres" + (action.filter().lesserKnown() ? " peu connus," : "")
+                + " très différents de ce que tu regardes d'habitude :", titles);
+    }
+
+    // " ces titres peu connus" dans les messages de RECOMMEND quand le filtre le demande, "" sinon
+    private static String lesserKnown(TitleFilter filter) {
+        return filter.lesserKnown() ? " ces titres peu connus" : "";
+    }
+
+    // Les MAX_RESULTS titres les plus éloignés de la watchlist
+    private List<TitleDto> farthestTitles(Set<Long> watchlist, TitleFilter filter) {
+        var keep = allowed(filter);
+        // "peu connus" est dans le filtre (keep) : le bonus garde les plus connus parmi les peu connus
+        var matches = embeddingService.farthestFrom(watchlist, MAX_RESULTS,
+                id -> !watchlist.contains(id) && keep.test(id),
+                id -> popularity(titleService.votes(id), DISCOVER_POPULARITY_WEIGHT));
+        var titles = new ArrayList<>(matches.stream()
+                .map(match -> titleService.findById(match.title().id()))
+                .flatMap(Optional::stream)
+                .toList());
+        Collections.shuffle(titles, ThreadLocalRandom.current());
+        return titles;
     }
 
     // PERSON : les personnes dont le nom contient celui donne, la plus connue d'abord (MAX_RESULTS au plus).

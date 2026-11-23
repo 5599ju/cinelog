@@ -1,14 +1,27 @@
 # CineLog
 
-CineLog est une application web permettant de gérer une bibliothèque de films et séries à l'aide d'un assistant IA.
+CineLog est une application web permettant de proposer des recommandations de films et séries et de gérer sa watchlist à l'aide d'un assistant IA.
+
 
 L'utilisateur peut:
 
-* rechercher et découvrir des films et séries ;
-* gérer sa watchlist (`À voir`, `En cours`, `Vu`) ;
-* noter ses films et enregistrer ses dates de visionnage ;
-* demander à l'assistant IA de modifier sa bibliothèque
-* demander à l'assistant IA de recommander des titres
+* rechercher un film ou une série par son titre et ouvrir sa fiche (synopsis, genres, acteurs, réalisateurs, note IMDb)
+* naviguer d'une fiche à l'autre : d'un film vers ses acteurs, d'un acteur vers ses autres films
+* gérer sa watchlist (Statut `À voir`, `En cours`, `Vu`)
+* noter ses films et enregistrer ses dates de visionnage
+* importer son historique Netflix (fichier `.csv`) : les titres vus sont ajoutés en `Vu` avec leur date. Quand plusieurs titres portent le même nom, l'application demande lequel choisir.
+* demander à l'assistant IA de:
+  * modifier la watchlist en langage naturel : ajouter, retirer, changer le statut, noter, plusieurs actions dans un même message
+  * obtenir les informations d'un titre, ou les titres d'un acteur ou d'un réalisateur
+  * retrouver un titre à partir d'une description de son histoire (« le film où un hacker découvre que le monde est une simulation »)
+  * trouver des titres similaires à un titre donné
+  * recevoir des recommandations à partir des titres qu'il a aimés (notés 4 ou 5)
+  * découvrir des titres très différents de ce qu'il regarde d'habitude, connus ou peu connus
+  * filtrer chaque recherche par type (film ou série), genre, pays et années
+  * annuler une action de l'assistant avec le lien « Annuler » sous sa réponse
+
+
+Le catalogue compte environ 190 000 films et séries, issus d'IMDb et complétés par TMDb (synopsis, affiches, pays).
 
 ## Technologies
 
@@ -49,8 +62,17 @@ Le frontend est accessible à l'adresse indiquée par Vite dans le terminal ; le
 
 
 ---
+## LLM
+
+L'assistant fonctionne entièrement en local, sans service externe. Il utilise deux modèles exécutés par llama.cpp, à placer dans `backend/models/` :
+
+| Modèle | Rôle |
+|---|---|
+| `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | traduit le message de l'utilisateur en actions JSON (`ADD`, `RECOMMEND`, `DISCOVER`...). Une grammaire GBNF garantit un JSON valide. |
+| `embeddinggemma-300M-Q8_0.gguf` | calcule un vecteur pour chaque titre (genres + synopsis), utilisé pour la recherche par le sens, les titres similaires et les recommandations. |
 
 
+---
 ## Base de données
 
 ### Fonctionnement
@@ -59,7 +81,7 @@ La base H2 est un fichier local, `backend/db/cinelog.mv.db` qui n'est pas versio
 Elle est remplie en deux temps : l'import SQL, puis l'application au démarrage.
 
 1. **Import** : le script `backend/scripts/import.sql` crée le schéma, puis lit les fichiers de `data/` :
-   * **IMDb** : les films et les séries d'au moins 100 votes (pour éviter les oeuvres trop peu connues et d'alourdir la base), avec leurs genres, leurs notes IMDb, leurs acteurs et leurs réalisateurs ;
+   * **IMDb** : les films et les séries d'au moins 100 votes (pour éviter les oeuvres trop peu connues et alourdir la base), avec leurs genres, leurs notes IMDb, leurs acteurs et leurs réalisateurs
    * **données TMDb des films** (`TMDB_all_movies.csv`) : le synopsis (en anglais), l'affiche et les pays d'environ 97 % des films, sans appel à l'API TMDb. Le fichier .csv contient seulement les données des films et non pas des séries.
 2. **API TMDb** : l'application complète ce que IMDb et le CSV ne fournissent pas, en anglais (`tmdb.language=en-US`) :
    * **titres restants** (les séries et les films absents du CSV, environ 46 000) : au démarrage, une tâche de fond les complète tous dans la base, un à un, les plus votés d'abord. Elle n'envoie jamais d'appels simultanés et fait une pause si TMDb renvoie une erreur 429 (limite d'environ 50 requêtes/s par IP).

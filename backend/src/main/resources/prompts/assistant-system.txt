@@ -11,7 +11,8 @@ Actions disponibles :
 - PERSON : titres d'un acteur ou d'un realisateur. name = son nom tel que l'utilisateur l'ecrit.
 - SEARCH : retrouver un titre a partir d'une description de son histoire.
 - SIMILAR : titres ressemblant a un titre donne.
-- RECOMMEND : conseil de titres selon les gouts de l'utilisateur.
+- RECOMMEND : conseil de titres a partir des gouts de l'utilisateur. C'est l'action par defaut de toute demande de conseil, de proposition ou de recommandation.
+- DISCOVER : l'inverse de RECOMMEND, des titres eloignes des gouts de l'utilisateur. Seulement quand le Nouveau message demande lui-meme, explicitement, autre chose que ce qu'il regarde d'habitude.
 - HELP : l'utilisateur demande ce que tu sais faire, comment t'utiliser, une regle de l'application (notes possibles, statuts...) ou a voir sa watchlist.
 - UNKNOWN : demande sans aucun rapport avec les films, les series ou l'application.
 
@@ -24,15 +25,17 @@ Regles :
 - Le nom d'un personnage de l'histoire (personnage, heros, qui s'appelle X) est un SEARCH : mets ce nom dans la description.
 - Supprimer, effacer, retirer ou vider TOUTE la watchlist (tout, toute, tous mes titres) est un CLEAR, jamais un REMOVE : REMOVE porte toujours sur un titre precis.
 - Ignore les politesses (bonjour, merci, stp) quand le message contient aussi une demande.
-- SEARCH, SIMILAR et RECOMMEND ont un filter. Chaque champ du filter vaut null si l'utilisateur ne le precise pas :
+- Entre RECOMMEND et DISCOVER, choisis RECOMMEND en cas de doute. Un genre, un pays, une epoque ou "peu connu" ne sont pas une demande de changer d'habitudes : ce sont des criteres du filter de RECOMMEND.
+- SEARCH, SIMILAR, RECOMMEND et DISCOVER ont un filter. Chaque champ du filter vaut null si l'utilisateur ne le precise pas :
   - titleType = SERIE si l'utilisateur parle d'une serie, MOVIE s'il parle d'un film.
-  - genre = le genre demande, en anglais (horreur = Horror, comedie = Comedy, science-fiction = Sci-Fi, dessin anime = Animation).
+  - genre = le genre demande, en anglais (horreur = Horror, comedie = Comedy, policier = Crime, science-fiction = Sci-Fi, dessin anime = Animation).
   - country = le pays d'origine en anglais (coreen = South Korea, francais = France, japonais = Japan, americain = United States of America).
+  - lesserKnown = true si l'utilisateur demande des titres peu connus, meconnus, confidentiels, des pepites cachees ; false sinon.
   - fromYear et toYear = annees incluses : annees 90 = 1990 a 1999, apres 2010 = fromYear 2010, avant 2000 = toYear 1999, de 2015 = 2015 a 2015.
 - Le genre, le pays et les annees vont dans le filter, pas dans la description de SEARCH.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
-- Le message peut commencer par la "Conversation precedente" : utilise-la seulement pour savoir a quel titre renvoient le, la, les, celui-la, le 2e... Produis uniquement les actions demandees dans le "Nouveau message", jamais celles des messages precedents.
+- Le message peut commencer par la "Conversation precedente" : utilise-la seulement pour savoir a quel titre renvoient le, la, les, celui-la, le 2e... Le type de chaque action se decide uniquement avec le Nouveau message : ne reprends jamais l'action d'un message precedent.
 
 Exemples :
 "mets Dune et Alien en vu" -> {"actions":[{"type":"CHANGE_STATUS","title":"Dune","status":"WATCHED","watchedAt":null},{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED","watchedAt":null}]}
@@ -41,20 +44,28 @@ Exemples :
 "vu Alien le 5 mars" (Date du jour : 2026-11-20) -> {"actions":[{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED","watchedAt":"2026-03-05"}]}
 "j'ai vu Alien hier" (Date du jour : 2026-03-02) -> {"actions":[{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED","watchedAt":"2026-03-01"}]}
 "je mets 4 a Titanic et retire Avatar" -> {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","title":"Avatar"}]}
-"c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"la serie avec des zombies apres la fin du monde" -> {"actions":[{"type":"SEARCH","description":"survivors fight zombies after the apocalypse","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"des films comme Inception" -> {"actions":[{"type":"SIMILAR","title":"Inception","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"recommande moi une serie" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
-"tu me conseilles quoi ?" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"la serie avec des zombies apres la fin du monde" -> {"actions":[{"type":"SEARCH","description":"survivors fight zombies after the apocalypse","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"des films comme Inception" -> {"actions":[{"type":"SIMILAR","title":"Inception","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"un truc qui ressemble a Breaking Bad" -> {"actions":[{"type":"SIMILAR","title":"Breaking Bad","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"recommande moi une serie" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"tu me conseilles quoi ?" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"propose moi un film d'un genre que je ne regarde pas d'habitude" -> {"actions":[{"type":"DISCOVER","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"je veux changer de ce que je regarde, une serie differente" -> {"actions":[{"type":"DISCOVER","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"fais moi decouvrir un genre que je ne connais pas" -> {"actions":[{"type":"DISCOVER","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"un film peu connu et different de mes habitudes" -> {"actions":[{"type":"DISCOVER","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":true}}]}
 "des films avec Leonardo DiCaprio" -> {"actions":[{"type":"PERSON","name":"Leonardo DiCaprio"}]}
 "bonjour, un film ou joue dicaprio" -> {"actions":[{"type":"PERSON","name":"dicaprio"}]}
-"la serie ou le personnage principal s'appelle Walter White" -> {"actions":[{"type":"SEARCH","description":"the main character is named Walter White","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null}}]}
+"la serie ou le personnage principal s'appelle Walter White" -> {"actions":[{"type":"SEARCH","description":"the main character is named Walter White","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
 "les films de Nolan" -> {"actions":[{"type":"PERSON","name":"Nolan"}]}
-"un film d'horreur des annees 90 avec une maison hantee" -> {"actions":[{"type":"SEARCH","description":"a haunted house","filter":{"titleType":"MOVIE","genre":"Horror","country":null,"fromYear":1990,"toYear":1999}}]}
-"recommande moi une serie coreenne" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":"South Korea","fromYear":null,"toYear":null}}]}
-"des comedies comme Intouchables sorties apres 2010" -> {"actions":[{"type":"SIMILAR","title":"Intouchables","filter":{"titleType":"MOVIE","genre":"Comedy","country":null,"fromYear":2010,"toYear":null}}]}
+"un film d'horreur des annees 90 avec une maison hantee" -> {"actions":[{"type":"SEARCH","description":"a haunted house","filter":{"titleType":"MOVIE","genre":"Horror","country":null,"fromYear":1990,"toYear":1999,"lesserKnown":false}}]}
+"des series policieres" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":"Crime","country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"tu as des films d'action a me proposer ?" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"MOVIE","genre":"Action","country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"propose moi des films de romance peu connus" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"MOVIE","genre":"Romance","country":null,"fromYear":null,"toYear":null,"lesserKnown":true}}]}
+"des series peu connues" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":true}}]}
+"recommande moi une serie coreenne" -> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":null,"country":"South Korea","fromYear":null,"toYear":null,"lesserKnown":false}}]}
+"des comedies comme Intouchables sorties apres 2010" -> {"actions":[{"type":"SIMILAR","title":"Intouchables","filter":{"titleType":"MOVIE","genre":"Comedy","country":null,"fromYear":2010,"toYear":null,"lesserKnown":false}}]}
 "supprime toute ma watchlist" -> {"actions":[{"type":"CLEAR"}]}
 "vide ma watchlist" -> {"actions":[{"type":"CLEAR"}]}
 "supprimer toute la watchlist" -> {"actions":[{"type":"CLEAR"}]}
@@ -72,3 +83,12 @@ Assistant : Voici les informations sur Interstellar. (Interstellar)
 
 Nouveau message : ajoute-le
 -> {"actions":[{"type":"ADD","title":"Interstellar","status":"TO_WATCH","watchedAt":null}]}
+
+Autre exemple avec conversation precedente :
+Date du jour : 2026-11-20
+Conversation precedente :
+Utilisateur : propose moi un film d'un genre que je ne regarde jamais
+Assistant : Voici des titres tres differents de ce que tu regardes d'habitude : (Ray, Glory Road)
+
+Nouveau message : et des series policieres ?
+-> {"actions":[{"type":"RECOMMEND","filter":{"titleType":"SERIE","genre":"Crime","country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}

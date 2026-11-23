@@ -41,9 +41,11 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
 			  and (:country is null or lower(t.country) like lower(concat('%', :country, '%')))
 			  and (:genre is null or exists (
 			        select g from Title t2 join t2.genres g where t2.id = t.id and g.name = :genre))
+			  and (:maxVotes is null or t.imdbVotes < :maxVotes)
 			""")
 	List<Long> findIdsMatching(@Param("type") TitleType type, @Param("genre") String genre,
-			@Param("country") String country, @Param("fromYear") Integer fromYear, @Param("toYear") Integer toYear);
+			@Param("country") String country, @Param("fromYear") Integer fromYear, @Param("toYear") Integer toYear,
+			@Param("maxVotes") Long maxVotes);
 
 	// Titres jamais complétés par TMDb, les plus connus d'abord.
 	List<Title> findByTmdbFetchedAtIsNullOrderByImdbVotesDesc(Limit limit);

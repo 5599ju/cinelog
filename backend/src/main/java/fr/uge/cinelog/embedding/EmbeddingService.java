@@ -1,9 +1,11 @@
 package fr.uge.cinelog.embedding;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -88,6 +90,22 @@ public class EmbeddingService {
 	// (vide s'il n'a pas encore de vecteur).
 	public List<SemanticMatch> similar(long titleId, int max, Predicate<Long> keep) {
 		return toMatches(index.similarTo(titleId, max, keep));
+	}
+
+	// DISCOVER : les max titres acceptés par keep les plus éloignés du centre des titres donnés (la watchlist),
+	// bonus(titleId) ajoute a l'éloignement (1 - similarité) : popularité. Vide si aucun de ces titres n'a de vecteur.
+	public List<SemanticMatch> farthestFrom(Collection<Long> titleIds, int max, Predicate<Long> keep,
+			ToDoubleFunction<Long> bonus) {
+		Objects.requireNonNull(titleIds);
+		Objects.requireNonNull(keep);
+		Objects.requireNonNull(bonus);
+		if (max < 1) {
+			throw new IllegalArgumentException("max doit être >= 1 : " + max);
+		}
+		return index.centroid(titleIds)
+				.map(centre -> toMatches(index.best(centre, max, keep,
+						(titleId, similarity) -> 1 - similarity + bonus.applyAsDouble(titleId))))
+				.orElse(List.of());
 	}
 
 	private List<SemanticMatch> toMatches(List<EmbeddingIndex.Match> matches) {

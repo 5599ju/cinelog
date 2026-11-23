@@ -100,9 +100,12 @@ public class Watchlist {
         rating = stars;
         ratedAt = LocalDateTime.now();
     }
-    
+
     public void restore(WatchlistStatus status, Integer rating, LocalDateTime addedAt,
                         LocalDateTime watchedAt, LocalDateTime ratedAt) {
+        if (rating != null && (rating < RATING_MIN || rating > RATING_MAX)) {
+            throw new IllegalArgumentException("note entre " + RATING_MIN + " et " + RATING_MAX + " : " + rating);
+        }
         this.status = Objects.requireNonNull(status);
         this.rating = rating;
         this.addedAt = Objects.requireNonNull(addedAt);

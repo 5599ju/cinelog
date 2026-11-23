@@ -1,5 +1,6 @@
 package fr.uge.cinelog.embedding;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,5 +83,34 @@ class EmbeddingIndexTest {
 		assertThrows(IllegalArgumentException.class, () -> index.nearest(vector(1, 0), 0));
 		assertThrows(NullPointerException.class, () -> index.nearest(null, 1));
 		assertThrows(NullPointerException.class, () -> index.put(5, null));
+	}
+
+	@Test
+	void centroidIsTheNormalizedMean() {
+		var centre = index.centroid(List.of(1L, 3L)).orElseThrow();   // (1,0) et (0,1) -> direction (1,1)
+
+		assertEquals(1.0, Vectors.dot(centre, vector(1, 1)), 1e-6);
+	}
+
+	@Test
+	void centroidIsEmptyWithoutVectors() {
+		assertAll(
+				() -> assertTrue(index.centroid(List.of(99L)).isEmpty()),
+				() -> assertTrue(index.centroid(List.of(1L, 4L)).isEmpty()));   // (1,0) + (-1,0) = vecteur nul
+	}
+
+	@Test
+	void bestWithDistanceGivesTheFarthestFirst() {
+		var farthest = index.best(vector(1, 0), 3, _ -> true, (_, similarity) -> 1 - similarity);
+
+		assertEquals(List.of(4L, 3L, 2L), ids(farthest));
+	}
+
+	@Test
+	void bestUsesTheTitleBonus() {
+		// 3 est plus loin de (1,0) que 2, mais le bonus de 2 le fait passer devant
+		var ranked = index.best(vector(1, 0), 2, id -> id != 4, (id, similarity) -> 1 - similarity + (id == 2 ? 1 : 0));
+
+		assertEquals(List.of(2L, 3L), ids(ranked));
 	}
 }

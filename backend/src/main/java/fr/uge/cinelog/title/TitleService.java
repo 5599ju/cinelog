@@ -44,8 +44,15 @@ public class TitleService {
 	// Ids des titres qui respectent le filtre (Set : contains rapide pendant la recherche par embedding).
 	public Set<Long> idsMatching(TitleFilter filter) {
 		Objects.requireNonNull(filter);
+		var maxVotes = filter.lesserKnown() ? TitleFilter.LESSER_KNOWN_MAX_VOTES : null;   // null = pas de limite
 		return Set.copyOf(titleRepository.findIdsMatching(filter.titleType(), filter.genre(), filter.country(),
-				filter.fromYear(), filter.toYear()));
+				filter.fromYear(), filter.toYear(), maxVotes));
+	}
+
+	// Votes IMDb du titre (0 s'ils sont inconnus), lus en memoire. 
+	@Transactional(propagation = Propagation.SUPPORTS)   // n'ouvre pas de connexion a la bd
+	public long votes(long titleId) {
+		return nameIndex.votes(titleId);
 	}
 
 	public Optional<TitleSummaryDto> findSummaryById(long id) {
