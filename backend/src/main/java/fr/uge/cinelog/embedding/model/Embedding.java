@@ -14,7 +14,8 @@ import fr.uge.cinelog.embedding.Vectors;
 public class Embedding {
 	@Id
 	private Long titleId;
-	@Column(nullable = false)
+	// Meme taille que dans import.sql : 768 composantes float32 au plus = 3072 octets
+	@Column(nullable = false, length = 3072)
 	private byte[] embedding;
 
 	Embedding() {}
