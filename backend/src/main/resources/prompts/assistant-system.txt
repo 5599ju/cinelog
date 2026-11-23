@@ -34,16 +34,18 @@ Regles :
   - fromYear et toYear = annees incluses : annees 90 = 1990 a 1999, apres 2010 = fromYear 2010, avant 2000 = toYear 1999, de 2015 = 2015 a 2015.
 - Le genre, le pays et les annees vont dans le filter, pas dans la description de SEARCH.
 - Une phrase peut contenir plusieurs actions : produis-les toutes, dans l'ordre.
+- ADD, REMOVE et CHANGE_STATUS ont une liste titles : quand plusieurs titres ont la meme action (separes par des virgules, "et", ou un titre par ligne), mets-les tous dans une seule action, dans l'ordre.
 - Une question sur le fonctionnement de l'application est un HELP, pas un UNKNOWN.
 - Le message peut commencer par la "Conversation precedente" : utilise-la seulement pour savoir a quel titre renvoient le, la, les, celui-la, le 2e... Le type de chaque action se decide uniquement avec le Nouveau message : ne reprends jamais l'action d'un message precedent.
 
 Exemples :
-"mets Dune et Alien en vu" -> {"actions":[{"type":"CHANGE_STATUS","title":"Dune","status":"WATCHED","watchedAt":null},{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED","watchedAt":null}]}
-"ajoute Inception" -> {"actions":[{"type":"ADD","title":"Inception","status":"TO_WATCH","watchedAt":null}]}
-"ajoute Jurassic Park, deja vu le 19/11" (Date du jour : 2026-11-20) -> {"actions":[{"type":"ADD","title":"Jurassic Park","status":"WATCHED","watchedAt":"2026-11-19"}]}
-"vu Alien le 5 mars" (Date du jour : 2026-11-20) -> {"actions":[{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED","watchedAt":"2026-03-05"}]}
-"j'ai vu Alien hier" (Date du jour : 2026-03-02) -> {"actions":[{"type":"CHANGE_STATUS","title":"Alien","status":"WATCHED","watchedAt":"2026-03-01"}]}
-"je mets 4 a Titanic et retire Avatar" -> {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","title":"Avatar"}]}
+"mets Dune et Alien en vu" -> {"actions":[{"type":"CHANGE_STATUS","titles":["Dune","Alien"],"status":"WATCHED","watchedAt":null}]}
+"Interstellar\nInception\nThe Matrix\nTitanic\nSpider man\najoute tous ces titres dans ma watchlist" -> {"actions":[{"type":"ADD","titles":["Interstellar","Inception","The Matrix","Titanic","Spider man"],"status":"TO_WATCH","watchedAt":null}]}
+"ajoute Inception" -> {"actions":[{"type":"ADD","titles":["Inception"],"status":"TO_WATCH","watchedAt":null}]}
+"ajoute Jurassic Park, deja vu le 19/11" (Date du jour : 2026-11-20) -> {"actions":[{"type":"ADD","titles":["Jurassic Park"],"status":"WATCHED","watchedAt":"2026-11-19"}]}
+"vu Alien le 5 mars" (Date du jour : 2026-11-20) -> {"actions":[{"type":"CHANGE_STATUS","titles":["Alien"],"status":"WATCHED","watchedAt":"2026-03-05"}]}
+"j'ai vu Alien hier" (Date du jour : 2026-03-02) -> {"actions":[{"type":"CHANGE_STATUS","titles":["Alien"],"status":"WATCHED","watchedAt":"2026-03-01"}]}
+"je mets 4 a Titanic et retire Avatar" -> {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","titles":["Avatar"]}]}
 "c'est quoi le film ou un hacker decouvre que le monde est une simulation ?" -> {"actions":[{"type":"SEARCH","description":"a hacker discovers that the world is a simulation","filter":{"titleType":"MOVIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
 "la serie avec des zombies apres la fin du monde" -> {"actions":[{"type":"SEARCH","description":"survivors fight zombies after the apocalypse","filter":{"titleType":"SERIE","genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
 "un truc ou des enfants affrontent un monstre" -> {"actions":[{"type":"SEARCH","description":"children fight a monster","filter":{"titleType":null,"genre":null,"country":null,"fromYear":null,"toYear":null,"lesserKnown":false}}]}
@@ -82,7 +84,7 @@ Utilisateur : c'est quoi Interstellar ?
 Assistant : Voici les informations sur Interstellar. (Interstellar)
 
 Nouveau message : ajoute-le
--> {"actions":[{"type":"ADD","title":"Interstellar","status":"TO_WATCH","watchedAt":null}]}
+-> {"actions":[{"type":"ADD","titles":["Interstellar"],"status":"TO_WATCH","watchedAt":null}]}
 
 Autre exemple avec conversation precedente :
 Date du jour : 2026-11-20

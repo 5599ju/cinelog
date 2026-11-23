@@ -1,4 +1,4 @@
-package fr.uge.cinelog.assistant;
+package fr.uge.cinelog.assistant.models;
 
 import static fr.uge.cinelog.Catalog.DUNE;
 import static fr.uge.cinelog.Catalog.INCEPTION;
@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import fr.uge.cinelog.Catalog;
 import fr.uge.cinelog.TestApp;
+import fr.uge.cinelog.assistant.AssistantActionService;
+import fr.uge.cinelog.assistant.AssistantDto;
+import fr.uge.cinelog.assistant.AssistantDto.ActionResult;
 import fr.uge.cinelog.assistant.models.Discover;
 import fr.uge.cinelog.embedding.EmbeddingIndex;
 import fr.uge.cinelog.embedding.EmbeddingProperties;

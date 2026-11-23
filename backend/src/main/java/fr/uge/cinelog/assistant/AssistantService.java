@@ -23,7 +23,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -202,10 +205,32 @@ public class AssistantService {
     private AssistantPlan understand(String message) {
         var json = llm.complete(systemPrompt, message, grammar);
         try {
-            return mapper.readValue(json, AssistantPlan.class);
+            return mapper.treeToValue(oneTitlePerAction(mapper.readTree(json)), AssistantPlan.class);
         } catch (JacksonException e) {
             return new AssistantPlan(List.of(new Unknown()));
         }
+    }
+
+    // Qwen ecrit une seule action pour plusieurs titres
+    // {"type":"ADD","titles":["Dune","Alien"],...} -> {"type":"ADD","title":"Dune",...} et {"type":"ADD","title":"Alien",...}
+    static JsonNode oneTitlePerAction(JsonNode plan) {
+        Objects.requireNonNull(plan);
+        var actions = JsonNodeFactory.instance.arrayNode();
+        for (var action : plan.path("actions")) {
+            if (action instanceof ObjectNode object && object.path("titles").isArray()) {
+                for (var title : object.path("titles")) {
+                    ObjectNode copy = object.deepCopy();
+                    copy.remove("titles");
+                    copy.set("title", title);
+                    actions.add(copy);
+                }
+            } else {
+                actions.add(action);
+            }
+        }
+        var result = JsonNodeFactory.instance.objectNode();
+        result.set("actions", actions);
+        return result;
     }
 
     //lire le txt

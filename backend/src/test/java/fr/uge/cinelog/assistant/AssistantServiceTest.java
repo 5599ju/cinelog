@@ -9,7 +9,13 @@ import fr.uge.cinelog.assistant.AssistantDto.AssistantRequest;
 import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
+import fr.uge.cinelog.assistant.models.Add;
+import fr.uge.cinelog.assistant.models.AssistantPlan;
 import fr.uge.cinelog.assistant.models.Info;
+import fr.uge.cinelog.assistant.models.Rate;
+import fr.uge.cinelog.assistant.models.Remove;
+import fr.uge.cinelog.watchlist.model.WatchlistStatus;
+import tools.jackson.databind.json.JsonMapper;
 import fr.uge.cinelog.chat.ChatDto.MessageDto;
 import fr.uge.cinelog.chat.ChatService;
 import fr.uge.cinelog.chat.model.ChatRole;
@@ -111,5 +117,28 @@ class AssistantServiceTest {
                 () -> assertFalse(response.messages().isEmpty()),
                 () -> assertEquals(List.of(ChatRole.USER, ChatRole.ASSISTANT), roles()),
                 () -> assertEquals("tu sais faire quoi ?", chat.history(userId, null).getFirst().content()));
+    }
+
+    private AssistantPlan plan(String json) {
+        var mapper = app.bean(JsonMapper.class);
+        return mapper.treeToValue(AssistantService.oneTitlePerAction(mapper.readTree(json)), AssistantPlan.class);
+    }
+
+    @Test
+    void severalTitlesGiveOneActionEach() {
+        var plan = plan("""
+                {"actions":[{"type":"ADD","titles":["Interstellar","Inception","Titanic"],"status":"TO_WATCH","watchedAt":null}]}""");
+
+        assertEquals(List.of(new Add("Interstellar", WatchlistStatus.TO_WATCH, null),
+                new Add("Inception", WatchlistStatus.TO_WATCH, null),
+                new Add("Titanic", WatchlistStatus.TO_WATCH, null)), plan.actions());
+    }
+
+    @Test
+    void actionsWithoutTitlesAreKeptInOrder() {
+        var plan = plan("""
+                {"actions":[{"type":"RATE","title":"Titanic","rating":4},{"type":"REMOVE","titles":["Avatar"]}]}""");
+
+        assertEquals(List.of(new Rate("Titanic", 4), new Remove("Avatar")), plan.actions());
     }
 }
