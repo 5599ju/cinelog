@@ -164,9 +164,13 @@ data/
 
 # ================= SECRETS =================
 
-
 secrets.properties
 
 # ================= MODELS =================
 
 backend/models
+
+# ================= DEPENDANCES MAVEN HORS LIGNE =================
+
+# Copie locale des dependances (backend/.mvn/maven.config)
+backend/.mvn/repository/
