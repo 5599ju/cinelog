@@ -10,8 +10,10 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("llm")
 class LlamaCppEmbeddingEngineTest {
 	private static final Path MODEL = Path.of("models/embeddinggemma-300M-Q8_0.gguf");
 	private static LlamaCppEmbeddingEngine engine;

@@ -26,6 +26,8 @@
         <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
         <node.version>v24.19.0</node.version>
         <llm.version>5.1.0</llm.version>
+        <!-- sans les tests avec le tag "llm" pour charger le vrai modèle -->
+        <tests.excluded>llm</tests.excluded>
     </properties>
 
     <dependencyManagement>
@@ -105,6 +107,15 @@
                 </configuration>
             </plugin>
 
+            <!--            lancer les tests JUnit (mvnw test) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${tests.excluded}</excludedGroups>
+                </configuration>
+            </plugin>
+
             <!--          emballer votre code et toutes les librairies dans un seul jar-->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
@@ -179,4 +190,14 @@
 
         </plugins>
     </build>
+
+    <profiles>
+        <!-- mvnw test -Pllm : lance aussi les tests qui chargent les vrais modeles (~20 s) -->
+        <profile>
+            <id>llm</id>
+            <properties>
+                <tests.excluded></tests.excluded>
+            </properties>
+        </profile>
+    </profiles>
 </project>

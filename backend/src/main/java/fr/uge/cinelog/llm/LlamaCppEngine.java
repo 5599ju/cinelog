@@ -3,6 +3,7 @@ package fr.uge.cinelog.llm;
 import net.ladenthin.llama.LlamaModel;
 import net.ladenthin.llama.parameters.InferenceParameters;
 import net.ladenthin.llama.parameters.ModelParameters;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
@@ -10,6 +11,7 @@ import java.util.Objects;
 import java.util.concurrent.Semaphore;
 
 @Component
+@ConditionalOnProperty(name = "cinelog.ai.models.enabled", havingValue = "true", matchIfMissing = true)
 public final class LlamaCppEngine implements LlmEngine, AutoCloseable {
     private final LlmProperties properties;
     private final LlamaModel model;

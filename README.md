@@ -130,10 +130,14 @@ Remarque: Les identifiants sont la partie numérique des identifiants IMDb. Par 
 
 ### Tester la base
 
-- **Tests**:
+- **Tests** :
 ```bash
-./mvnw test -Dskip.installnodenpm -Dskip.npm
+./mvnw test -Dskip.installnodenpm -Dskip.npm         # tests rapides : sans les modèles
+./mvnw test -Dskip.installnodenpm -Dskip.npm -Pllm   # tests des vrais modèles (tag "llm")
 ```
+
+Les tests démarrent Spring avec une base H2 en mémoire et un petit catalogue (`Catalog`). Les modèles sont remplacés par de faux moteurs (`TestApp`) : un faux LLM qui répond toujours `HELP` et un faux embedding déterministe.
+Seuls `LlamaCppEngineTest` et `LlamaCppEmbeddingEngineTest` chargent les vrais modèles
 
 > H2 en mode fichier n'accepte qu'un seul processus à la fois. Il faut arrêter `spring-boot:run` (et fermer le Shell H2) avant de lancer les tests ou l'import
 

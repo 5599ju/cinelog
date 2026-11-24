@@ -4,14 +4,16 @@ import java.nio.file.Files;
 import java.util.Objects;
 import java.util.concurrent.Semaphore;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import net.ladenthin.llama.LlamaModel;
 import net.ladenthin.llama.args.PoolingType;
 import net.ladenthin.llama.parameters.ModelParameters;
 
-// EmbeddingGemma chargé par llama.cpp, à part de Qwen : un modèle en mode embedding ne génère pas de texte.
+// EmbeddingGemma chargé par llama.cpp
 @Component
+@ConditionalOnProperty(name = "cinelog.ai.models.enabled", havingValue = "true", matchIfMissing = true)
 public final class LlamaCppEmbeddingEngine implements EmbeddingEngine, AutoCloseable {
 	// Contexte d'EmbeddingGemma : un synopsis (4000 caractères au plus)
 	private static final int CONTEXT_PER_SLOT = 2048;

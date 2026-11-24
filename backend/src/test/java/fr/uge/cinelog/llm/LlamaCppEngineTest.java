@@ -2,6 +2,7 @@ package fr.uge.cinelog.llm;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -16,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+// Charge le vrai modèle, lance seulement avec mvnw test -Pllm
+@Tag("llm")
 class LlamaCppEngineTest {
     private static final Path MODEL = Path.of("models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf");
     private static LlamaCppEngine engine;
