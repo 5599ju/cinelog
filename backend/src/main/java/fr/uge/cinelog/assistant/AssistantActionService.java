@@ -5,7 +5,20 @@ import fr.uge.cinelog.assistant.AssistantDto.Choice;
 import fr.uge.cinelog.assistant.AssistantDto.PersonCandidate;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoice;
 import fr.uge.cinelog.assistant.AssistantDto.Undo;
-import fr.uge.cinelog.assistant.models.*;
+import fr.uge.cinelog.assistant.models.Add;
+import fr.uge.cinelog.assistant.models.AssistantAction;
+import fr.uge.cinelog.assistant.models.ChangeStatus;
+import fr.uge.cinelog.assistant.models.Clear;
+import fr.uge.cinelog.assistant.models.Discover;
+import fr.uge.cinelog.assistant.models.Help;
+import fr.uge.cinelog.assistant.models.Info;
+import fr.uge.cinelog.assistant.models.PersonSearch;
+import fr.uge.cinelog.assistant.models.Rate;
+import fr.uge.cinelog.assistant.models.Recommend;
+import fr.uge.cinelog.assistant.models.Remove;
+import fr.uge.cinelog.assistant.models.Search;
+import fr.uge.cinelog.assistant.models.Similar;
+import fr.uge.cinelog.assistant.models.Unknown;
 import fr.uge.cinelog.embedding.EmbeddingService;
 import fr.uge.cinelog.embedding.EmbeddingService.SemanticMatch;
 import fr.uge.cinelog.person.PersonDto;
@@ -474,7 +487,6 @@ public class AssistantActionService {
             switch (title.type()) {
                 case MOVIE -> movies++;
                 case SERIE -> series++;
-                case null -> movies++;   // type inconnu (ne devrait pas arriver) : compte comme film
             }
         }
 

@@ -1,5 +1,6 @@
 package fr.uge.cinelog;
 
+import java.time.Duration;
 import java.util.Objects;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import fr.uge.cinelog.embedding.EmbeddingJob;
 import fr.uge.cinelog.tmdb.TmdbEnrichJob;
+import jakarta.annotation.PreDestroy;
 
 // Complète la base au démarrage en tâche de fond
 // TMDb (synopsis des séries), puis les embeddings
@@ -17,6 +19,7 @@ import fr.uge.cinelog.tmdb.TmdbEnrichJob;
 public final class DataCompletion {
 	private final TmdbEnrichJob tmdbJob;
 	private final EmbeddingJob embeddingJob;
+	private Thread thread;
 
 	public DataCompletion(TmdbEnrichJob tmdbJob, EmbeddingJob embeddingJob) {
 		this.tmdbJob = Objects.requireNonNull(tmdbJob);
@@ -25,9 +28,21 @@ public final class DataCompletion {
 
 	@EventListener(ApplicationReadyEvent.class)
 	void start() {
-		Thread.ofVirtual().name("data-completion").start(() -> {
-			tmdbJob.run();
-			embeddingJob.run();
+		thread = Thread.ofPlatform().name("data-completion").daemon().start(() -> {
+			try {
+				tmdbJob.run();
+				embeddingJob.run();
+			} catch (InterruptedException e) {
+				return;
+			}
 		});
+	}
+
+	@PreDestroy
+	void stop() throws InterruptedException {
+		if (thread != null) {
+			thread.interrupt();
+			thread.join(Duration.ofSeconds(30));
+		}
 	}
 }

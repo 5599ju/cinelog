@@ -36,7 +36,7 @@ public final class TmdbEnrichJob {
 	}
 
 	// Complète tous les titres restants. Bloquant : appelé par DataCompletion dans son propre thread.
-	public void run() {
+	public void run() throws InterruptedException {
 		if (!tmdb.isEnabled()) {
 			LOGGER.warn("TMDb : tmdb.api-token absent, complétion ignorée");
 			return;
@@ -46,6 +46,9 @@ public final class TmdbEnrichJob {
 		try {
 			for (var ids = nextIds(); !ids.isEmpty(); ids = nextIds()) {
 				for (var id : ids) {
+					if (Thread.interrupted()) {
+						throw new InterruptedException();
+					}
 					enrichWithRetry(id);
 				}
 				done += ids.size();
@@ -54,8 +57,6 @@ public final class TmdbEnrichJob {
 			LOGGER.info("TMDb : tous les titres sont complétés");
 		} catch (RestClientException e) {
 			LOGGER.error("TMDb : arrêt après {} titres ({}), relancer l'application pour reprendre", done, e.getMessage());
-		} catch (InterruptedException _) {
-			Thread.currentThread().interrupt();
 		}
 	}
 

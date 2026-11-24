@@ -39,7 +39,7 @@ class EmbeddingJobTest {
     }
 
     @Test
-    void runComputesEveryMissingVector() {
+    void runComputesEveryMissingVector() throws InterruptedException {
         var index = emptyIndex();
 
         new EmbeddingJob(app.bean(EmbeddingService.class), repository, index).run();
@@ -50,7 +50,7 @@ class EmbeddingJobTest {
     }
 
     @Test
-    void loadIndexReadsTheSavedVectors() {
+    void loadIndexReadsTheSavedVectors() throws InterruptedException {
         new EmbeddingJob(app.bean(EmbeddingService.class), repository, emptyIndex()).run();
         var index = emptyIndex();
 

@@ -8,5 +8,6 @@ public record Info(String title) implements AssistantAction {
         if (title.isBlank()) {
             throw new IllegalArgumentException("title vide");
         }
+        title = title.strip();
     }
 }

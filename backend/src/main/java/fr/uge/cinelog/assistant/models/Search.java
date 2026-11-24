@@ -10,6 +10,7 @@ public record Search(String description, TitleFilter filter) implements Assistan
         if (description.isBlank()) {
             throw new IllegalArgumentException("description vide");
         }
+        description = description.strip();
         filter = Objects.requireNonNullElse(filter, TitleFilter.NONE);
     }
 }

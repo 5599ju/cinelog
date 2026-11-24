@@ -11,6 +11,7 @@ public record Similar(String title, TitleFilter filter) implements AssistantActi
         if (title.isBlank()) {
             throw new IllegalArgumentException("title vide");
         }
+        title = title.strip();
         filter = Objects.requireNonNullElse(filter, TitleFilter.NONE);
     }
 }

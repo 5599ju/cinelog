@@ -7,7 +7,6 @@ import fr.uge.cinelog.assistant.AssistantDto.ChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.PersonChoiceRequest;
 import fr.uge.cinelog.assistant.AssistantDto.RecommendAnyRequest;
 import fr.uge.cinelog.assistant.AssistantDto.Undo;
-import fr.uge.cinelog.assistant.models.AssistantAction;
 import fr.uge.cinelog.assistant.models.AssistantPlan;
 import fr.uge.cinelog.assistant.models.Unknown;
 import fr.uge.cinelog.chat.ChatDto.MessageDto;
@@ -92,22 +91,15 @@ public class AssistantService {
 
     public AssistantResponse choose(long userId, ChoiceRequest request) {
         Objects.requireNonNull(request);
-        long conversationId = chatService.open(userId);
-
-        AssistantAction action = request.action();
-        long titleId = request.titleId();
-
-        ActionResult result = actionService.choose(userId, action, titleId);
-
-        List<ActionResult> results = List.of(result);
-
-        return answer(conversationId, results);
+        var conversationId = chatService.open(userId);
+        var result = actionService.choose(userId, request.action(), request.titleId());
+        return answer(conversationId, List.of(result));
     }
 
     // L'utilisateur a clique sur une des personnes proposees : la recherche PERSON est rejouee sur elle.
     public AssistantResponse choosePerson(long userId, PersonChoiceRequest request) {
         Objects.requireNonNull(request);
-        long conversationId = chatService.open(userId);
+        var conversationId = chatService.open(userId);
         var result = actionService.choosePerson(request.personId());
         return answer(conversationId, List.of(result));
     }
@@ -115,7 +107,7 @@ public class AssistantService {
     // Bouton "Ignorer" d'un choix RECOMMEND (passe l'etape) : recommandations a partir de tous les films aimes.
     public AssistantResponse recommendAny(long userId, RecommendAnyRequest request) {
         Objects.requireNonNull(request);
-        long conversationId = chatService.open(userId);
+        var conversationId = chatService.open(userId);
         var result = actionService.recommendAny(userId, request.filter());
         return answer(conversationId, List.of(result));
     }
@@ -123,7 +115,7 @@ public class AssistantService {
     // Lien "Annuler" sous un message de l'assistant : remet la watchlist comme avant cette action
     public AssistantResponse undo(long userId, Undo undo) {
         Objects.requireNonNull(undo);
-        long conversationId = chatService.open(userId);
+        var conversationId = chatService.open(userId);
         return answer(conversationId, List.of(actionService.undo(userId, undo)));
     }
 

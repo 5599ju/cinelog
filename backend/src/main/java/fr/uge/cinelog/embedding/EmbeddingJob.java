@@ -49,7 +49,7 @@ public final class EmbeddingJob {
 	}
 
 	// Calcule tous les vecteurs manquants. Bloquant : appelé par DataCompletion dans son propre thread.
-	public void run() {
+	public void run() throws InterruptedException {
 		LOGGER.info("Embeddings : {} titres à calculer", repository.countTitlesWithoutEmbedding());
 		// Titres sans vecteur après leur lot : ignorés jusqu'à la fin de la tâche, sinon ils reviendraient sans fin
 		var skipped = new HashSet<Long>();
@@ -63,7 +63,7 @@ public final class EmbeddingJob {
 	}
 
 	// Calcule les lots un par un jusqu'à ce qu'il n'y ait plus de titre sans vecteur
-	private int computeAll(Set<Long> skipped) {
+	private int computeAll(Set<Long> skipped) throws InterruptedException {
 		var done = 0;
 		var start = System.nanoTime();
 		for (var ids = nextBatch(skipped); !ids.isEmpty(); ids = nextBatch(skipped)) {
@@ -83,9 +83,12 @@ public final class EmbeddingJob {
 	}
 
 	// Vecteur de chaque titre du lot. 
-	private List<Embedding> compute(List<Long> ids) {
+	private List<Embedding> compute(List<Long> ids) throws InterruptedException {
 		var embeddings = new ArrayList<Embedding>();
 		for (var document : service.documents(ids)) {
+			if (Thread.interrupted()) {
+				throw new InterruptedException();
+			}
 			try {
 				embeddings.add(new Embedding(document.titleId(), service.vector(document.text())));
 			} catch (RuntimeException e) {

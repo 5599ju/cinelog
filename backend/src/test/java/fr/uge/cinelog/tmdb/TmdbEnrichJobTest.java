@@ -49,7 +49,7 @@ class TmdbEnrichJobTest {
     }
 
     @Test
-    void runCompletesEveryTitle() {
+    void runCompletesEveryTitle() throws InterruptedException {
         job("secret").run();   // aucune reponse prevue : 404 pour tous, enregistres sans donnees
 
         assertAll(
@@ -58,7 +58,7 @@ class TmdbEnrichJobTest {
     }
 
     @Test
-    void withoutTokenNothingIsAsked() {
+    void withoutTokenNothingIsAsked() throws InterruptedException {
         job(null).run();
 
         assertAll(
@@ -67,7 +67,7 @@ class TmdbEnrichJobTest {
     }
 
     @Test
-    void tooManyRequestsWaitsThenRetries() {
+    void tooManyRequestsWaitsThenRetries() throws InterruptedException {
         tmdb.reply("/find/tt1375666",
                 new Reply(429, "{}", Map.of("Retry-After", "0")),
                 new Reply(200, "{\"movie_results\":[],\"tv_results\":[]}", Map.of()));
@@ -80,7 +80,7 @@ class TmdbEnrichJobTest {
     }
 
     @Test
-    void serverErrorStopsTheJob() {
+    void serverErrorStopsTheJob() throws InterruptedException {
         tmdb.reply("/find/tt1375666", new Reply(500, "{}", Map.of()));
 
         job("secret").run();   // Inception est le plus vote : premier titre, la tache s'arrete
